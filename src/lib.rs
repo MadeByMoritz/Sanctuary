@@ -8,7 +8,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 use thiserror::Error;
-use uuid::Uuid;
+pub use uuid::Uuid;
 
 const SCHEMA_VERSION: u32 = 1;
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
@@ -49,6 +49,10 @@ pub enum SanctuaryError {
         operation: &'static str,
         kind: io::ErrorKind,
     },
+    #[error("select an existing relative file or directory from the snapshot")]
+    InvalidSelection,
+    #[error("source, repository and destination must be separate")]
+    Overlap,
     #[error("serialization failed")]
     Serialization,
 }
@@ -188,6 +192,12 @@ impl Drop for RepositoryLock {
 }
 
 pub fn create_plan(source: &Path, repository: &Path) -> Result<PlanOutput> {
+    if source.as_os_str().is_empty() || source.is_symlink() {
+        return Err(SanctuaryError::InvalidSource);
+    }
+    if repository.as_os_str().is_empty() || repository.is_symlink() {
+        return Err(SanctuaryError::InvalidRepository);
+    }
     let source = fs::canonicalize(source).map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
             SanctuaryError::InvalidSource
@@ -203,6 +213,9 @@ pub fn create_plan(source: &Path, repository: &Path) -> Result<PlanOutput> {
         return Err(SanctuaryError::RepositoryInsideSource);
     }
 
+    if source.starts_with(&repository) {
+        return Err(SanctuaryError::Overlap);
+    }
     let source_directory = open_directory(&source)?;
     let source_metadata = source_directory
         .metadata()
@@ -245,7 +258,11 @@ pub fn create_backup(source: &Path, repository: &Path, confirm: &str) -> Result<
     }
 
     let repository = PathBuf::from(&plan.plan.repository);
-    fs::create_dir_all(&repository)
+    use std::os::unix::fs::DirBuilderExt;
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&repository)
         .map_err(|error| SanctuaryError::io("creating repository", error))?;
     let repository = fs::canonicalize(&repository)
         .map_err(|error| SanctuaryError::io("resolving repository", error))?;
@@ -331,6 +348,11 @@ pub fn create_backup(source: &Path, repository: &Path, confirm: &str) -> Result<
     }
     let manifest_path = temp_dir.path().join("manifest.json");
     write_new_file(&manifest_path, &manifest_bytes, "writing snapshot manifest")?;
+    write_new_file(
+        &temp_dir.path().join("manifest.sha256"),
+        hex::encode(Sha256::digest(&manifest_bytes)).as_bytes(),
+        "writing manifest checksum",
+    )?;
     File::open(temp_dir.path())
         .and_then(|directory| directory.sync_all())
         .map_err(|error| SanctuaryError::io("syncing snapshot staging directory", error))?;
@@ -346,6 +368,15 @@ pub fn create_backup(source: &Path, repository: &Path, confirm: &str) -> Result<
 }
 
 pub fn list_snapshots(repository: &Path) -> Result<Vec<SnapshotSummary>> {
+    let (items, failed) = catalog(repository)?;
+    if failed > 0 {
+        return Err(SanctuaryError::InvalidManifest);
+    }
+    Ok(items)
+}
+/// Recovery can continue with readable snapshots even if one manifest was lost.
+pub fn catalog(repository: &Path) -> Result<(Vec<SnapshotSummary>, usize)> {
+    let mut failed = 0;
     let repository = validate_repository(repository)?;
     let snapshots = repository.join("snapshots");
     let mut results = Vec::new();
@@ -360,14 +391,22 @@ pub fn list_snapshots(repository: &Path) -> Result<Vec<SnapshotSummary>> {
         {
             continue;
         }
-        let snapshot_id = Uuid::parse_str(
-            entry
-                .file_name()
-                .to_str()
-                .ok_or(SanctuaryError::InvalidSnapshotId)?,
-        )
-        .map_err(|_| SanctuaryError::InvalidSnapshotId)?;
-        let manifest = read_manifest(&repository, snapshot_id)?;
+        if entry.file_name().to_string_lossy().starts_with(".staging-") {
+            continue;
+        }
+        let name = entry.file_name();
+        let Some(snapshot_id) = name
+            .to_str()
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .filter(|id| name == OsStr::new(&id.to_string()))
+        else {
+            failed += 1;
+            continue;
+        };
+        let Ok(manifest) = read_manifest(&repository, snapshot_id) else {
+            failed += 1;
+            continue;
+        };
         let total_bytes = manifest
             .entries
             .iter()
@@ -382,12 +421,17 @@ pub fn list_snapshots(repository: &Path) -> Result<Vec<SnapshotSummary>> {
         });
     }
     results.sort_by_key(|item| item.created_unix_seconds);
-    Ok(results)
+    Ok((results, failed))
 }
 
 pub fn verify_snapshot(repository: &Path, snapshot_id: Uuid) -> Result<SnapshotSummary> {
     let repository = validate_repository(repository)?;
     let manifest = read_manifest(&repository, snapshot_id)?;
+    verify_manifest(&repository, &manifest)
+}
+
+fn verify_manifest(repository: &Path, manifest: &SnapshotManifest) -> Result<SnapshotSummary> {
+    let snapshot_id = manifest.snapshot_id;
     for entry in &manifest.entries {
         if let Some(expected_hash) = &entry.sha256 {
             let object_path = repository.join("objects").join(expected_hash);
@@ -417,10 +461,49 @@ pub fn restore_snapshot(
     destination: &Path,
     dry_run: bool,
 ) -> Result<SnapshotSummary> {
+    restore_selection(repository, snapshot_id, destination, None, dry_run)
+}
+
+/// Paths are relative to the snapshot root. Never interpret them as commands.
+pub fn contents(repository: &Path, id: Uuid) -> Result<Vec<PathBuf>> {
+    let repo = validate_repository(repository)?;
+    let manifest = read_manifest(&repo, id)?;
+    manifest
+        .entries
+        .iter()
+        .map(|e| append_encoded_path(Path::new(""), &e.path))
+        .collect()
+}
+
+pub fn restore_selection(
+    repository: &Path,
+    snapshot_id: Uuid,
+    destination: &Path,
+    selection: Option<&Path>,
+    dry_run: bool,
+) -> Result<SnapshotSummary> {
     let repository = validate_repository(repository)?;
-    let manifest = read_manifest(&repository, snapshot_id)?;
-    let summary = verify_snapshot(&repository, snapshot_id)?;
     let (parent, destination) = validate_destination(destination)?;
+    if destination.starts_with(&repository) {
+        return Err(SanctuaryError::Overlap);
+    }
+    let mut manifest = read_manifest(&repository, snapshot_id)?;
+    if let Some(selected) = selection {
+        let path = selected
+            .components()
+            .map(|c| match c {
+                std::path::Component::Normal(name) => Ok(hex::encode(os_bytes(name))),
+                _ => Err(SanctuaryError::InvalidSelection),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if !manifest.entries.iter().any(|e| e.path == path) {
+            return Err(SanctuaryError::InvalidSelection);
+        }
+        manifest
+            .entries
+            .retain(|e| e.path.starts_with(&path) || path.starts_with(&e.path));
+    }
+    let summary = verify_manifest(&repository, &manifest)?;
     if dry_run {
         return Ok(summary);
     }
@@ -430,6 +513,7 @@ pub fn restore_snapshot(
         .tempdir_in(&parent)
         .map_err(|error| SanctuaryError::io("creating restore staging directory", error))?;
     let root = temp_dir.path();
+    set_mode(root, 0o700)?;
 
     for entry in manifest
         .entries
@@ -752,6 +836,21 @@ fn read_manifest(repository: &Path, snapshot_id: Uuid) -> Result<SnapshotManifes
     if bytes.len() as u64 > MAX_MANIFEST_BYTES {
         return Err(SanctuaryError::InvalidManifest);
     }
+    // Schema 1 archives from the original CLI predate the optional sidecar.
+    let checksum = snapshot_directory.join("manifest.sha256");
+    match fs::symlink_metadata(&checksum) {
+        Ok(meta) if meta.is_file() && meta.len() == 64 => {
+            let mut stored = [0; 64];
+            open_readonly_nofollow(&checksum, "reading manifest checksum")?
+                .read_exact(&mut stored)
+                .map_err(|_| SanctuaryError::InvalidManifest)?;
+            if stored != hex::encode(Sha256::digest(&bytes)).as_bytes() {
+                return Err(SanctuaryError::InvalidManifest);
+            }
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+        _ => return Err(SanctuaryError::InvalidManifest),
+    }
     let manifest: SnapshotManifest =
         serde_json::from_slice(&bytes).map_err(|_| SanctuaryError::InvalidManifest)?;
     validate_manifest(&manifest)?;
@@ -765,14 +864,30 @@ fn validate_manifest(manifest: &SnapshotManifest) -> Result<()> {
     if manifest.schema_version != SCHEMA_VERSION || manifest.entries.len() > MAX_ENTRIES {
         return Err(SanctuaryError::InvalidManifest);
     }
+    let mut directories = std::collections::HashSet::new();
+    let mut total = 0_u64;
     let mut previous: Option<&[String]> = None;
     for entry in &manifest.entries {
+        total = total
+            .checked_add(entry.size)
+            .ok_or(SanctuaryError::InvalidManifest)?;
         if entry.mode & !0o777 != 0 || entry.path.len() > MAX_PATH_DEPTH {
             return Err(SanctuaryError::InvalidManifest);
         }
         append_encoded_path(Path::new("/"), &entry.path)?;
         if previous.is_some_and(|path| path >= entry.path.as_slice()) {
             return Err(SanctuaryError::InvalidManifest);
+        }
+        if entry
+            .path
+            .iter()
+            .any(|c| c.len() > 510 || c.bytes().any(|b| b.is_ascii_uppercase()))
+            || (entry.path.len() > 1 && !directories.contains(&entry.path[..entry.path.len() - 1]))
+        {
+            return Err(SanctuaryError::InvalidManifest);
+        }
+        if entry.kind == EntryKind::Directory {
+            directories.insert(entry.path.as_slice());
         }
         previous = Some(&entry.path);
         match entry.kind {
@@ -820,7 +935,14 @@ fn hash_file(path: &Path, operation: &'static str) -> Result<(String, u64)> {
 }
 
 fn copy_verified_object(source: &Path, destination: &Path, hash: &str, size: u64) -> Result<()> {
-    let mut input = open_readonly_nofollow(source, "opening backup object for restore")?;
+    let input = open_readonly_nofollow(source, "opening backup object for restore")?;
+    let meta = input
+        .metadata()
+        .map_err(|e| SanctuaryError::io("checking object", e))?;
+    if !meta.is_file() || meta.len() != size {
+        return Err(SanctuaryError::IntegrityFailure);
+    }
+    let mut input = input.take(size.saturating_add(1));
     let mut output = create_private_file(destination)
         .map_err(|error| SanctuaryError::io("creating restored file", error))?;
     let mut hasher = Sha256::new();
@@ -893,7 +1015,7 @@ fn open_readonly_nofollow(path: &Path, operation: &'static str) -> Result<File> 
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK);
     }
     options
         .open(path)
@@ -906,7 +1028,9 @@ fn open_directory(path: &Path) -> Result<File> {
     #[cfg(target_os = "linux")]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC);
+        options.custom_flags(
+            libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK,
+        );
     }
     let directory = options
         .open(path)
@@ -1177,6 +1301,29 @@ fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
             difference | (left ^ right)
         })
         == 0
+}
+
+/// Format Unix time in UTC, including on rescue systems without timezone data.
+pub fn timestamp(seconds: u64) -> String {
+    let Ok(t) = libc::time_t::try_from(seconds) else {
+        return seconds.to_string();
+    };
+    let mut out = std::mem::MaybeUninit::<libc::tm>::uninit();
+    // SAFETY: gmtime_r writes a complete tm on success, and neither pointer escapes.
+    let tm = unsafe {
+        if libc::gmtime_r(&t, out.as_mut_ptr()).is_null() {
+            return seconds.to_string();
+        }
+        out.assume_init()
+    };
+    format!(
+        "{:04}-{:02}-{:02} {:02}:{:02} UTC",
+        i64::from(tm.tm_year) + 1900,
+        tm.tm_mon + 1,
+        tm.tm_mday,
+        tm.tm_hour,
+        tm.tm_min
+    )
 }
 
 #[cfg(test)]

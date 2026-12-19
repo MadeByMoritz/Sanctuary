@@ -1,3 +1,5 @@
+> Historischer Planungsstand. Für die ausgelieferte Version gelten die [README](../README.md) und der [Testbericht](VALIDATION.md).
+
 # Sanctuary — Ausführliche Produkt-, Sicherheits- und Implementierungsdokumentation
 
 **Dokumentstatus:** Spezifikation und Ist-Zustandsanalyse  

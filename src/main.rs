@@ -1,5 +1,6 @@
+mod console;
 use clap::{Parser, Subcommand};
-use sanctuary::{create_backup, create_plan, list_snapshots, restore_snapshot, verify_snapshot};
+use sanctuary::{create_backup, create_plan, list_snapshots, restore_selection, verify_snapshot};
 use std::{path::PathBuf, process::ExitCode};
 use uuid::Uuid;
 
@@ -8,15 +9,27 @@ use uuid::Uuid;
     name = "sanctuary",
     version,
     about = "Local-first file backup and recovery",
-    long_about = "Create, inspect, verify, and restore local file snapshots. This initial release does not encrypt backup data."
+    long_about = "Create, inspect, verify, and restore local file snapshots. Run without arguments for the offline assistant. Backup data is not encrypted."
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Interactive recovery with no desktop or network required.
+    Recovery {
+        #[arg(long,value_parser=["de","en"])]
+        lang: Option<String>,
+    },
+    /// List file and directory names in a snapshot.
+    Contents {
+        #[arg(long)]
+        repository: PathBuf,
+        #[arg(long)]
+        snapshot: Uuid,
+    },
     /// Preview a backup and print its confirmation hash.
     Plan {
         #[arg(long)]
@@ -59,6 +72,9 @@ enum Command {
         snapshot: Uuid,
         #[arg(long)]
         destination: PathBuf,
+        /// Only recover this relative file or folder (including parent directories).
+        #[arg(long)]
+        path: Option<PathBuf>,
         #[arg(long)]
         dry_run: bool,
         #[arg(long)]
@@ -67,7 +83,33 @@ enum Command {
 }
 
 fn main() -> ExitCode {
-    match run(Cli::parse()) {
+    let cmd = Cli::parse()
+        .command
+        .unwrap_or(Command::Recovery { lang: None });
+    if let Command::Recovery { lang } = cmd {
+        let de = lang
+            .or_else(|| {
+                ["LC_ALL", "LC_MESSAGES", "LANG"]
+                    .into_iter()
+                    .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
+            })
+            .is_some_and(|s| s.starts_with("de"));
+        return match console::wizard(de) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!(
+                    "Sanctuary: {}",
+                    if de {
+                        console::explain(e.as_ref())
+                    } else {
+                        e.to_string()
+                    }
+                );
+                ExitCode::FAILURE
+            }
+        };
+    }
+    match run(cmd) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("sanctuary: {error}");
@@ -76,8 +118,17 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(cli: Cli) -> sanctuary::Result<()> {
-    match cli.command {
+fn run(command: Command) -> sanctuary::Result<()> {
+    match command {
+        Command::Recovery { .. } => unreachable!(),
+        Command::Contents {
+            repository,
+            snapshot,
+        } => {
+            for path in sanctuary::contents(&repository, snapshot)? {
+                println!("{path:?}");
+            }
+        }
         Command::Plan {
             source,
             repository,
@@ -148,10 +199,17 @@ fn run(cli: Cli) -> sanctuary::Result<()> {
             repository,
             snapshot,
             destination,
+            path,
             dry_run,
             json,
         } => {
-            let summary = restore_snapshot(&repository, snapshot, &destination, dry_run)?;
+            let summary = restore_selection(
+                &repository,
+                snapshot,
+                &destination,
+                path.as_deref(),
+                dry_run,
+            )?;
             if json {
                 println!(
                     "{}",
