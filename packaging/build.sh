@@ -13,6 +13,13 @@ build_deb(){
  local name="$1" depends="$2" description="$3" root="$stage/$1"
  install -Dm755 "$target/release/$name" "$root/usr/bin/$name"
  install -Dm644 docs/RECOVERY.md "$root/usr/share/doc/$name/RECOVERY.md"
+ local recommends=""
+ if [[ $name == sanctuary ]]; then
+ install -Dm755 media/build "$root/usr/lib/sanctuary/build"
+ install -Dm755 media/init "$root/usr/lib/sanctuary/init"
+ ln -s ../lib/sanctuary/build "$root/usr/bin/sanctuary-media"
+ recommends="Recommends: grub-common, grub-efi-amd64-bin, grub-pc-bin, xorriso, mtools, cpio, xz-utils, kmod, binutils, busybox-static | busybox, zstd"
+ fi
  mkdir -p "$root/DEBIAN"
  if [[ "$name" == sanctuary-orbit ]];then
  install -Dm644 packaging/org.pinkstaros.Sanctuary.desktop "$root/usr/share/applications/org.pinkstaros.Sanctuary.desktop"
@@ -25,12 +32,13 @@ Section: utils
 Priority: optional
 Maintainer: PinkStarOS <noreply@users.noreply.github.com>
 Depends: $depends
-Description: $description
+${recommends:+$recommends
+}Description: $description
 CONTROL
  dpkg-deb --root-owner-group --build "$root" "$out/${name}_${version}_${arch}.deb"
 }
 cargo build --offline --locked --release --target-dir "$target"
-build_deb sanctuary 'libc6 (>= 2.41), libgcc-s1' 'Local file snapshots and offline console recovery'
+build_deb sanctuary 'libc6 (>= 2.41), libgcc-s1' 'File snapshots, disk images and bootable recovery media'
 if [[ ${1:-all} == core ]];then exit 0;fi
 cargo build --manifest-path orbit/Cargo.toml --offline --locked --release --target-dir "${ORBIT_TARGET_DIR:-$target}"
 target="${ORBIT_TARGET_DIR:-$target}"

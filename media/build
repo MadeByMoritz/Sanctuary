@@ -1,0 +1,85 @@
+#!/bin/bash
+# Build from a local kernel and named drivers only. Never copy the host initrd.
+set -euo pipefail
+umask 077
+export PATH="$PATH:/usr/sbin:/sbin"
+here=$(dirname "$(readlink -f "$0")")
+out=${1:?Usage: sanctuary-media OUTPUT.iso [kernel-version]}
+k=${2:-$(uname -r)}
+[[ $k =~ ^[0-9][a-zA-Z0-9.+_-]*$ && $out == *.iso && ! -e $out && ! -L $out ]] || { echo 'Choose a new .iso file and a valid kernel version' >&2;exit 1; }
+core=${SANCTUARY_BIN:-/usr/bin/sanctuary}
+bb=${BUSYBOX:-/usr/bin/busybox}
+pc=${GRUB_PC:-/usr/lib/grub/i386-pc}
+efi=/usr/lib/grub/x86_64-efi
+for tool in readelf grub-mkstandalone xorriso mcopy mmd mformat modprobe cpio gzip xz; do command -v "$tool" >/dev/null || { echo "Missing $tool" >&2;exit 1; };done
+[[ -r /boot/vmlinuz-$k && -d /lib/modules/$k && -r $pc/cdboot.img && -r $efi/linux.mod ]] || { echo 'Missing kernel, modules or GRUB platform files' >&2;exit 1; }
+tmp=$(mktemp -d -- "$(dirname "$out")/.sanctuary-build.XXXXXXXX")
+tmp=$(realpath "$tmp")
+trap 'rm -rf -- "$tmp"' EXIT
+root="$tmp/root"
+iso="$tmp/iso"
+mkdir -p "$root"/{dev,sys,proc,backup,tmp,bin,modules} "$iso/boot/grub"
+install -m755 "$here/init" "$root/init"
+for pair in "$bb:busybox" "$core:sanctuary";do
+ bin=${pair%:*}
+ install -m755 "$bin" "$root/bin/${pair##*:}"
+ readelf -d "$bin" >"$tmp/dynamic"
+ if grep -q NEEDED "$tmp/dynamic";then
+  ldd "$bin" >"$tmp/deps"
+  ! grep -q 'not found' "$tmp/deps" || exit 1
+  while read -r lib;do install -Dm755 "$lib" "$root$lib";done < <(awk '$2=="=>" && $3~/^\// {print $3} $1~/^\//{print $1}' "$tmp/deps")
+ fi
+done
+declare -A seen=()
+n=0
+for mod in virtio_pci virtio_blk virtio_scsi sd_mod sr_mod ahci ata_piix nvme vmd xhci_pci ehci_pci ohci_pci uhci_hcd usb_storage uas usbhid hid_generic i8042 atkbd hid_multitouch i2c_hid_acpi sdhci_pci mmc_block ext4 nls_cp437 nls_iso8859_1 nls_utf8 exfat vfat ntfs3;do
+ if ! modprobe --show-depends --ignore-install --set-version "$k" "$mod" >"$tmp/deps" 2>/dev/null;then
+ case "$mod" in sd_mod|usb_storage|xhci_pci|ext4|usbhid|nvme|ahci) echo "Missing driver $mod" >&2;exit 1;;esac
+ continue
+ fi
+ while read -r op path rest;do
+  [[ $op == insmod && -z ${seen[$path]:-} ]] || continue
+  seen[$path]=yes
+  n=$((n+1))
+  dest=$(printf '%s/modules/%04d-%s.ko' "$root" "$n" "$(basename "${path%%.ko*}")")
+  case "$path" in *.xz) xz -dc "$path" >"$dest";; *.zst) zstd -dc "$path" >"$dest";; *.ko) cp "$path" "$dest";; *) exit 1;;esac
+ done < "$tmp/deps"
+done
+(cd "$root";find . -print0 | cpio --null -o -H newc --owner=0:0 --quiet |gzip -1 >"$iso/boot/initrd")
+cp "/boot/vmlinuz-$k" "$iso/boot/linux"
+cat >"$tmp/grub.cfg" <<'GRUB'
+serial --unit=0 --speed=115200
+terminal_input console serial
+terminal_output console serial
+set timeout=6
+search --no-floppy --file --set=root /boot/sanctuary-11
+menuentry 'Sanctuary Recovery - Deutsch' {
+ linux /boot/linux quiet loglevel=3 console=tty0
+ initrd /boot/initrd
+}
+menuentry 'Sanctuary Recovery - English' {
+ linux /boot/linux quiet loglevel=3 console=tty0 sanctuary.en
+ initrd /boot/initrd
+}
+menuentry 'Sanctuary Recovery - Serial 115200' --hotkey=s {
+ linux /boot/linux quiet loglevel=3 console=ttyS0,115200 sanctuary.en
+ initrd /boot/initrd
+}
+GRUB
+touch "$iso/boot/sanctuary-11"
+for fmt in i386-pc x86_64-efi;do
+ if [[ $fmt = i386-pc ]];then dir=$pc;extra=biosdisk;else dir=$efi;extra="";fi
+ grub-mkstandalone -d "$dir" -O "$fmt" --fonts='' --locales='' --themes='' --modules="$extra iso9660 part_gpt part_msdos" --install-modules="$extra normal linux iso9660 part_gpt part_msdos search search_fs_file serial terminal sleep echo reboot halt all_video" -o "$tmp/$fmt" "boot/grub/grub.cfg=$tmp/grub.cfg"
+done
+cat "$pc/cdboot.img" "$tmp/i386-pc" >"$iso/boot/grub/bios.img"
+truncate -s 8M "$tmp/esp.img"
+mformat -i "$tmp/esp.img" ::
+mmd -i "$tmp/esp.img" ::EFI ::EFI/BOOT
+mcopy -i "$tmp/esp.img" "$tmp/x86_64-efi" ::EFI/BOOT/BOOTX64.EFI
+xorriso -as mkisofs -quiet -V SANCTUARY_11 -R -o "$tmp/output.iso" \
+ --grub2-mbr "$pc/boot_hybrid.img" -partition_offset 16 \
+ -b boot/grub/bios.img -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
+ -append_partition 2 0xef "$tmp/esp.img" -appended_part_as_gpt \
+ -eltorito-alt-boot -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
+ln -- "$tmp/output.iso" "$out"
+sha256sum -- "$out"

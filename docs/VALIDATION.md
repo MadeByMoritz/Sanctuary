@@ -1,20 +1,20 @@
-# Sanctuary 1.0.0 · Stand der Prüfung
+# Sanctuary 1.1.0 · Stand der Prüfung
 
 Grundlage ist [Copilots PR 2](https://github.com/MadeByMoritz/Sanctuary/pull/2). Die Version erweitert das Snapshot-Format 1 um eine zusätzliche Datei `manifest.sha256`. Ältere Sicherungen ohne diese Datei bleiben lesbar. Fehlende Prüfsummen sind deshalb kein Beweis für einen unversehrten Snapshot. Nur vertrauenswürdige Sicherungsordner öffnen.
 
 ## Lokale Tests
 
-- 13 Tests für Bibliothek und Konsole. Sie prüfen unter anderem Planänderungen, Symlinks, Pfade außerhalb des Ziels, bestehende Ziele, nicht als UTF-8 darstellbare Dateinamen, beschädigte Objekte, Teilauswahl, beschädigte Manifeste, Abbruch und einen Durchlauf ohne Desktop-Umgebungsvariablen.
+- QEMU mit SeaBIOS und OVMF, jeweils vom emulierten USB-Laufwerk über die serielle Konsole gestartet. Eine ext4-Partition wurde eingebunden und ein 8-MiB-Laufwerk gesichert, geprüft und auf ein zweites Laufwerk zurückgespielt. Beide Vergleiche mit cmp waren identisch. Im UEFI-Lauf wurde das ISO auf ein zweites virtuelles USB-Laufwerk geschrieben und byteweise verglichen. Im BIOS-Lauf blockierte der Schreibschutz das eigene Startmedium.
+
+- 15 Tests für Bibliothek und Konsole. Sie prüfen unter anderem Planänderungen, Symlinks, Pfade außerhalb des Ziels, bestehende Ziele, nicht als UTF-8 darstellbare Dateinamen, beschädigte Objekte, Teilauswahl, beschädigte Manifeste, Abbruch und einen Durchlauf ohne Desktop-Umgebungsvariablen.
 - Ein Test prüft die englischen Übersetzungen der Orbit-Oberfläche. Rustfmt und Clippy mit Warnungen als Fehler liefen für beide Projekte.
 - Im isolierten Orbit-Compositor wurde eine Beispieldatei in der deutschen Oberfläche gesichert und in der englischen Oberfläche wiederhergestellt. Der Bytevergleich war erfolgreich.
-- Mit leerer Prozessumgebung wurde die Beispieldatei über die statische Ausgabe aus dem grafisch erstellten Snapshot gerettet, erneut gesichert und mit dem aus dem Debian-Paket entpackten Konsolenprogramm wiederhergestellt. Der Bytevergleich war erfolgreich.
-- APT-Simulation für Debian 13 amd64 mit dem Konsolenpaket allein sowie mit beiden Paketen. Das Konsolenpaket benötigt keine Orbit-Pakete.
 
 ## Grenzen
 
 Die Tests verwenden temporäre Ordner. Ein Start von einem echten Live-USB-Stick, physische Laufwerksfehler und plötzlicher Stromverlust wurden nicht getestet. Der Portal-Dialog hängt von der jeweiligen Sitzung ab. Die Prüfung der Oberfläche nutzte vorgegebene Ordnerpfade. Für sehr große Sicherungen gelten Grenzen von 64 MiB pro Manifest, einer Million Einträgen und 256 Pfadkomponenten. Die grafische Inhaltsansicht zeigt bis zu 100 Treffer pro Filter an.
 
-Version 1.0.0 ist für manuelle lokale Dateisicherung und Dateirettung ausgelegt. Automatische Zeitpläne, Bereinigung alter Snapshots, integrierte Verschlüsselung, Systemabbilder, Partitions- und Bootreparatur gehören nicht zum Funktionsumfang. Siehe auch [Wiederherstellung](RECOVERY.md).
+Systemabbilder sind manuell und laufwerksbezogen. Zeitpläne, integrierte Verschlüsselung, automatische Bootreparatur und Secure Boot fehlen.
 
 ## Reproduzieren
 

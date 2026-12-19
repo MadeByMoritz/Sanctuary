@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Sanctuary
+Name=Recovery
+Name[de]=Recovery
 GenericName=Backup and recovery
 GenericName[de]=Sicherung und Wiederherstellung
 Comment=Save, inspect and recover files from local snapshots
@@ -9,5 +10,5 @@ Icon=folder-backup
 Exec=sanctuary-orbit
 Terminal=false
 Categories=System;Archiving;
-Keywords=Backup;Restore;Recovery;Snapshot;
-Keywords[de]=Sicherung;Wiederherstellung;Datenrettung;
+Keywords=Sanctuary;Backup;Restore;Recovery;Snapshot;
+Keywords[de]=Sanctuary;Sicherung;Wiederherstellung;Datenrettung;

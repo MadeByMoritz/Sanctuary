@@ -7,9 +7,13 @@
 
 # Sanctuary
 
-Sanctuary sichert lokale Dateien und stellt sie in einem neuen Ordner wieder her. In [PinkStarOS](https://github.com/MadeByMoritz/PinkStarOS) bedienst du Sanctuary über Orbit Kit. Wenn der Desktop ausfällt, kannst du dieselben Sicherungen direkt an der Linux-Konsole durchsuchen, prüfen und wiederherstellen.
+Im Startmenü heißt Sanctuary **Recovery**. Version 1.1 sichert komplette Laufwerke offline und erstellt bootfähige USB-Medien. Sanctuary sichert außerdem lokale Dateien und stellt sie in einem neuen Ordner wieder her. In [PinkStarOS](https://github.com/MadeByMoritz/PinkStarOS) bedienst du Sanctuary über Orbit Kit. Wenn der Desktop ausfällt, kannst du dieselben Sicherungen direkt an der Linux-Konsole durchsuchen, prüfen und wiederherstellen.
 
-[Sanctuary 1.0.0 herunterladen](https://github.com/MadeByMoritz/Sanctuary/releases/tag/v1.0.0) · [Anleitung für den Notfall](docs/RECOVERY.md) · [Tests und Grenzen](docs/VALIDATION.md)
+[Anleitung für den Notfall](docs/RECOVERY.md) · [Tests und Grenzen](docs/VALIDATION.md)
+
+## System und USB
+
+Unter **System und USB** kannst du ein Rettungs-ISO erzeugen. Das Systemmenü in Komet schreibt es auf einen USB-Stick. Vom Stick aus kannst du ein vollständiges Laufwerk auf einem zweiten Medium sichern und zurückspielen. [Schritt für Schritt](docs/RECOVERY.md)
 
 ## Wenn der Desktop nicht startet
 
@@ -27,18 +31,18 @@ Falls du mit einem Linux-Livesystem arbeitest, kannst du die portable Ausgabe en
 
 | Download | Verwendung |
 | --- | --- |
-| [sanctuary](https://github.com/MadeByMoritz/Sanctuary/releases/download/v1.0.0/sanctuary_1.0.0_amd64.deb) | Eigenständige Konsole für Debian 13 amd64, mit deutschem und englischem Assistenten |
-| [sanctuary-orbit](https://github.com/MadeByMoritz/Sanctuary/releases/download/v1.0.0/sanctuary-orbit_1.0.0_amd64.deb) | Grafische Oberfläche für Wayland, zusammen mit dem Konsolenpaket installieren |
-| [Portables Rettungspaket](https://github.com/MadeByMoritz/Sanctuary/releases/download/v1.0.0/sanctuary-recovery-1.0.0-linux-amd64.tar.gz) | Statisch gelinkte Konsole und Offline-Anleitung für ein separates Rettungsmedium |
+| sanctuary | Eigenständige Konsole für Debian 13 amd64, mit deutschem und englischem Assistenten |
+| sanctuary-orbit | Grafische Oberfläche für Wayland, zusammen mit dem Konsolenpaket installieren |
+| Portables Rettungspaket | Statisch gelinkte Konsole und Offline-Anleitung für ein separates Rettungsmedium |
 
-Lade die gewünschten Dateien und [SHA256SUMS](https://github.com/MadeByMoritz/Sanctuary/releases/download/v1.0.0/SHA256SUMS) in einen eigenen Ordner. Prüfe dort die vorhandenen Dateien. Für die grafische Ausgabe installierst du beide Pakete.
+Kopiere die lokal gebauten Dateien aus `dist` und SHA256SUMS in einen eigenen Ordner. Prüfe dort die vorhandenen Dateien. Für die grafische Ausgabe installierst du beide Pakete.
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS &&
-sudo apt install "$PWD/sanctuary_1.0.0_amd64.deb" "$PWD/sanctuary-orbit_1.0.0_amd64.deb"
+sudo apt install "$PWD/sanctuary_1.1.0_amd64.deb" "$PWD/sanctuary-orbit_1.1.0_amd64.deb"
 ```
 
-Für ein reines Konsolensystem genügt das erste Paket. Starte die grafische Anwendung im Menü über **Sanctuary** oder mit `sanctuary-orbit`. Die Ordnerauswahl nutzt das Desktop-Portal. Pfade lassen sich auch direkt eintippen.
+Für ein reines Konsolensystem genügt das erste Paket. Starte die grafische Anwendung im Menü über **Recovery** oder mit `sanctuary-orbit`. Die Ordnerauswahl nutzt das Desktop-Portal. Pfade lassen sich auch direkt eintippen.
 
 ![Sanctuary unter Orbit mit geladener Beispielsicherung](assets/recovery.png)
 
@@ -46,7 +50,7 @@ Für ein reines Konsolensystem genügt das erste Paket. Starte die grafische Anw
 
 Sanctuary speichert reguläre Dateien, Verzeichnisse und einfache Unix-Rechte. Identische Inhalte werden innerhalb eines Sicherungsordners gemeinsam genutzt. SHA-256-Prüfsummen helfen, beschädigte Objekte und Änderungen am Manifest zu erkennen. Einzelne intakte Dateien lassen sich auch retten, wenn andere Objekte beschädigt sind.
 
-**Die Sicherungen sind unverschlüsselt.** Verwende ein eigenes vertrauenswürdiges Laufwerk, bei vertraulichen Daten ein verschlüsseltes Volume. Prüfsummen belegen keine Herkunft. Behalte eine unabhängige zweite Kopie und teste die Wiederherstellung. Symbolische Links und Spezialdateien stoppen die Sicherung. Sanctuary 1.0.0 erstellt keine Systemabbilder, repariert keine Bootloader und entsperrt keine Datenträger.
+**Die Sicherungen sind unverschlüsselt.** Verwende ein eigenes vertrauenswürdiges Laufwerk, bei vertraulichen Daten ein verschlüsseltes Volume. Prüfsummen belegen keine Herkunft. Behalte eine unabhängige zweite Kopie und teste die Wiederherstellung. Symbolische Links und Spezialdateien stoppen die Sicherung. Das gilt für Datei-Snapshots. Für ganze Laufwerke gibt es den separaten Abbildmodus.
 
 ## Kommandozeile
 

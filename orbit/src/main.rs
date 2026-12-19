@@ -13,6 +13,9 @@ use sanctuary::{
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 #[derive(Clone, Copy, PartialEq)]
 enum Cmd {
+    System,
+    Build,
+    Terminal,
     Mode(bool),
     Field(usize),
     Pick(usize),
@@ -27,7 +30,8 @@ enum Cmd {
 #[derive(Default, Clone)]
 struct Form {
     backup: bool,
-    fields: [String; 4],
+    system: bool,
+    fields: [String; 5],
     id: Option<Uuid>,
 }
 enum Work {
@@ -80,7 +84,50 @@ impl Form {
                 )),
             };
         }
-        let [repo, src, dest, part] = self.fields.each_ref().map(PathBuf::from);
+        if cmd == Cmd::Build {
+            let dir = PathBuf::from(&self.fields[4]);
+            if !dir.is_absolute() || !dir.is_dir() {
+                return Ok(Work::Info(tr("Ordner wählen").into()));
+            }
+            let out = std::process::Command::new("/usr/bin/sanctuary-media")
+                .arg(dir.join("Sanctuary-1.1.iso"))
+                .output();
+            return Ok(Work::Info(match out {
+                Ok(o) if o.status.success() => format!(
+                    "{} {}",
+                    tr("ISO erstellt"),
+                    String::from_utf8_lossy(&o.stdout)
+                ),
+                Ok(o) => format!(
+                    "{} {}",
+                    tr("Vorgang fehlgeschlagen"),
+                    String::from_utf8_lossy(&o.stderr)
+                ),
+                Err(e) => e.to_string(),
+            }));
+        }
+        if cmd == Cmd::Terminal {
+            let status = std::process::Command::new("/usr/bin/komet")
+                .args([
+                    "-e",
+                    "/usr/bin/su",
+                    "-",
+                    "root",
+                    "-c",
+                    if orbit_i18n::language() == Language::German {
+                        "/usr/bin/sanctuary system --lang de"
+                    } else {
+                        "/usr/bin/sanctuary system --lang en"
+                    },
+                ])
+                .status();
+            return Ok(Work::Info(if status.is_ok_and(|s| s.success()) {
+                String::new()
+            } else {
+                tr("Im Terminal ausführen").to_owned() + " · sudo sanctuary system"
+            }));
+        }
+        let [repo, src, dest, part, _] = self.fields.each_ref().map(PathBuf::from);
         if repo.as_os_str().is_empty() {
             return Err(SanctuaryError::InvalidRepository);
         }
@@ -199,7 +246,8 @@ impl Ui {
     fn button(&mut self, app: &mut App, parent: WidgetId, label: &str, cmd: Cmd) {
         let b = Button::new(label);
         let b = match cmd {
-            Cmd::Mode(on) => b.checked(self.form.backup == on),
+            Cmd::Mode(on) => b.checked(!self.form.system && self.form.backup == on),
+            Cmd::System => b.checked(self.form.system),
             Cmd::Confirm | Cmd::Preview => b.kind(ButtonKind::Default),
             _ => b,
         };
@@ -238,60 +286,74 @@ impl Ui {
         );
         app.set_root(root);
         let top = app.add_child(root, Flex::row().spacing(8.).cross(CrossAlign::Center));
-        app.add_child(top, Label::new("Sanctuary").style(LabelStyle::Heading));
+        app.add_child(top, Label::new("Recovery").style(LabelStyle::Heading));
         space(app, top);
+        self.button(app, top, tr("System und USB"), Cmd::System);
         self.button(app, top, tr("Wiederherstellen"), Cmd::Mode(false));
         self.button(app, top, tr("Sichern"), Cmd::Mode(true));
         app.add_child(root, Separator::horizontal());
         let scroll = app.add_child(root, ScrollArea::vertical());
         app.update_props(scroll, |p| p.flex = 1.);
         let body = app.add_child(scroll, Flex::column().spacing(9.).padding(Insets::all(6.)));
-        self.field(app, body, 0, tr("Sicherungsordner"), "/media/USB/Sanctuary");
-        if self.form.backup {
-            self.field(app, body, 1, tr("Quellordner"), "/home/…");
-            app.add_child(body,Label::paragraph(tr("Die Sicherung ist unverschlüsselt. Verwende ein vertrauenswürdiges Laufwerk. Verknüpfungen und Spezialdateien stoppen die Sicherung.")));
+        if self.form.system {
+            app.add_child(
+                body,
+                Label::new(tr("Rettungsstick erstellen")).style(LabelStyle::Bold),
+            );
+            app.add_child(body,Label::paragraph(tr("1. Erstelle eine startfähige ISO für x86-64 mit BIOS oder UEFI ohne Secure Boot. Du kannst auch eine vorhandene Sanctuary-ISO verwenden.")));
+            self.field(app, body, 4, tr("Ordner für die ISO"), "/home/…");
+            self.button(app, body, tr("ISO erstellen"), Cmd::Build);
+            app.add_child(body,Label::paragraph(tr("2. Hänge den USB-Stick aus und wähle im Systemmenü die 4. Alle Daten auf dem gewählten Stick gehen verloren.")));
+            app.add_child(body, Label::new(tr("Systemabbild")).style(LabelStyle::Bold));
+            app.add_child(body,Label::paragraph(tr("3. Starte vom Stick und binde ein separates Sicherungslaufwerk ein. Wähle 4 zum Sichern oder Wiederherstellen. Das Abbild ist unverschlüsselt. Eine Wiederherstellung überschreibt das gesamte Ziellaufwerk.")));
         } else {
-            let row = app.add_child(body, Flex::row().spacing(10.));
-            self.button(app, row, tr("Sicherungen laden"), Cmd::Load);
-            if !self.snapshots.is_empty() {
-                let labels: Vec<_> = self
-                    .snapshots
-                    .iter()
-                    .map(|s| {
-                        format!(
-                            "{} · {} · {:.8}",
-                            timestamp(s.created_unix_seconds),
-                            summary(s),
-                            s.snapshot_id.to_string()
-                        )
-                    })
-                    .collect();
-                let index = self
-                    .snapshots
-                    .iter()
-                    .position(|s| Some(s.snapshot_id) == self.form.id)
-                    .unwrap_or(0);
-                let select = app.add_child(row, ComboBox::new(&labels).selected(index));
-                app.update_props(select, |p| p.flex = 1.);
-                self.ids.push((select, Cmd::Select));
+            self.field(app, body, 0, tr("Sicherungsordner"), "/media/USB/Sanctuary");
+            if self.form.backup {
+                self.field(app, body, 1, tr("Quellordner"), "/home/…");
+                app.add_child(body,Label::paragraph(tr("Die Sicherung ist unverschlüsselt. Verwende ein vertrauenswürdiges Laufwerk. Verknüpfungen und Spezialdateien stoppen die Sicherung.")));
+            } else {
+                let row = app.add_child(body, Flex::row().spacing(10.));
+                self.button(app, row, tr("Sicherungen laden"), Cmd::Load);
+                if !self.snapshots.is_empty() {
+                    let labels: Vec<_> = self
+                        .snapshots
+                        .iter()
+                        .map(|s| {
+                            format!(
+                                "{} · {} · {:.8}",
+                                timestamp(s.created_unix_seconds),
+                                summary(s),
+                                s.snapshot_id.to_string()
+                            )
+                        })
+                        .collect();
+                    let index = self
+                        .snapshots
+                        .iter()
+                        .position(|s| Some(s.snapshot_id) == self.form.id)
+                        .unwrap_or(0);
+                    let select = app.add_child(row, ComboBox::new(&labels).selected(index));
+                    app.update_props(select, |p| p.flex = 1.);
+                    self.ids.push((select, Cmd::Select));
+                }
+                self.field(
+                    app,
+                    body,
+                    3,
+                    tr("Datei oder Unterordner"),
+                    tr("Leer lassen für die gesamte Sicherung"),
+                );
+                let line = app.add_child(body, Flex::row().spacing(10.));
+                self.button(app, line, tr("Inhalt anzeigen"), Cmd::Browse);
+                self.button(app, line, tr("Sicherung prüfen"), Cmd::Verify);
+                self.field(
+                    app,
+                    body,
+                    2,
+                    tr("Neuer Zielordner"),
+                    tr("Vorhandene Ordner bleiben unverändert"),
+                );
             }
-            self.field(
-                app,
-                body,
-                3,
-                tr("Datei oder Unterordner"),
-                tr("Leer lassen für die gesamte Sicherung"),
-            );
-            let line = app.add_child(body, Flex::row().spacing(10.));
-            self.button(app, line, tr("Inhalt anzeigen"), Cmd::Browse);
-            self.button(app, line, tr("Sicherung prüfen"), Cmd::Verify);
-            self.field(
-                app,
-                body,
-                2,
-                tr("Neuer Zielordner"),
-                tr("Vorhandene Ordner bleiben unverändert"),
-            );
         }
         app.add_child(body, Separator::horizontal());
         self.status = Some(app.add_child(body, Label::paragraph(&self.message.replace('&', "&&"))));
@@ -302,6 +364,10 @@ impl Ui {
                 foot,
                 Label::new(tr("Vorgang läuft. Fenster geöffnet lassen.")),
             );
+        } else if self.form.system {
+            app.add_child(foot, Label::new("sudo sanctuary system"));
+            space(app, foot);
+            self.button(app, foot, tr("Systemmenü in Komet"), Cmd::Terminal);
         } else if self.token.is_some() {
             self.button(app, foot, tr("Abbrechen"), Cmd::Cancel);
             space(app, foot);
@@ -439,9 +505,15 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
                     ui.message.clear();
                 }
                 (Cmd::Mode(b), ActionKind::Clicked) => {
+                    ui.form.system = false;
                     ui.form.backup = b;
                     ui.token = None;
                     ui.message.clear();
+                }
+                (Cmd::System, ActionKind::Clicked) => {
+                    ui.form.system = true;
+                    ui.message.clear();
+                    ui.token = None;
                 }
                 (Cmd::Cancel, ActionKind::Clicked) => {
                     ui.token = None;
@@ -449,6 +521,8 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 }
                 (
                     Cmd::Pick(_)
+                    | Cmd::Build
+                    | Cmd::Terminal
                     | Cmd::Load
                     | Cmd::Verify
                     | Cmd::Browse

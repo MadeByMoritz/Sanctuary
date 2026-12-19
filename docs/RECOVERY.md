@@ -1,4 +1,19 @@
-# Sanctuary · Dateirettung ohne Desktop
+# Sanctuary · Recovery ohne Desktop
+
+## Systemabbild und Rettungsstick
+
+1. Verwende ein eigenes Sanctuary-1.1-ISO oder erstelle es in **Recovery → System und USB** oder mit `sanctuary-media "$HOME/Sanctuary-1.1.iso"`. Auf Debian amd64 braucht der Bau einen lesbaren Kernel mit passenden Modulen, GRUB für PC und EFI, BusyBox, kmod, binutils, cpio, gzip, xz-utils, mtools, xorriso und ggf. zstd. Das fertige ISO braucht diese Werkzeuge nicht.
+2. Hänge alle Partitionen eines entbehrlichen USB-Sticks aus. Starte `sudo sanctuary system --lang de` oder öffne das Systemmenü in Komet mit dem Root-Passwort. Wähle **4**, gib den ISO-Pfad an und prüfe Größe und Modell. Verwende nur ein vertrauenswürdiges ISO. Das Schreiben löscht die vorhandene Partitionierung. Ein USB-Laufwerk mit 512 Byte logischer Sektorgröße ist erforderlich. Dies ist keine sichere Datenlöschung.
+3. Fahre den Rechner vollständig herunter. Starte den Stick über das Bootmenü (x86-64, BIOS oder UEFI ohne Secure Boot, US-Tastenbelegung). Der Stick läuft lokal mit Root-Rechten. Halte ihn unter Verschluss.
+4. Wähle **2** und binde eine Partition auf einem separaten Sicherungslaufwerk ein. Empfohlen wird ext4. Zum Erstellen **2** für Schreibzugriff wählen, zum Zurückspielen **1** für Lesezugriff. Das Systemlaufwerk selbst muss ausgehängt bleiben.
+5. Wähle **4 → 1**, das ganze Quelllaufwerk und einen neuen Dateinamen wie `laptop.san`. Eine Sicherung benötigt die gesamte Laufwerksgröße plus 56 Byte und Platz für das Dateisystem. Auch freier Speicher, gelöschte Daten und Schlüssel können enthalten sein. Sanctuary fügt keine Verschlüsselung hinzu. Verifiziere die Sicherung über **4 → 3**.
+6. Im Notfall **4 → 2** wählen. Nur ein gleich großes Laufwerk mit identischer logischer Sektorgröße ist zulässig. **Die Bestätigung mit ERASE und dem Gerätenamen überschreibt alle Partitionen und alle neueren Dateien auf dem Ziel.** Stromversorgung sichern, nicht unterbrechen und auf die Rückleseprüfung warten. Mit **9** ausschalten und den Stick entfernen.
+
+Pro Abbild wird ein ganzes Laufwerk einschließlich Partitionstabelle und EFI-Partition kopiert. Firmware, UEFI-NVRAM, TPM und weitere Laufwerke sind separat zu behandeln. Es gibt keine automatische Bootreparatur oder Windows-artige Systemwiederherstellungspunkte. Die Dateirettung verwendet eigene Snapshots. Die Prüfsumme schützt vor unbemerkter Beschädigung, liefert aber keinen Herkunftsnachweis.
+
+## Offline recovery
+
+Use a trusted Sanctuary ISO and option 4 of `sudo sanctuary system --lang en` to overwrite an unmounted USB stick. Boot it with BIOS or unsigned x86-64 UEFI. Mount a separate ext4 backup partition with 2. Use 4 then 1 to save a raw, unencrypted disk including unused space. Use 4 then 3 to verify or 4 then 2 to overwrite an entire matching disk. Never interrupt a restore. Shut down with 9.
 
 ## Vor dem Notfall
 

@@ -4,7 +4,7 @@ use sanctuary::{
 use std::io::{self, Write};
 use std::path::PathBuf;
 
-fn ask(text: &str) -> io::Result<String> {
+pub(crate) fn ask(text: &str) -> io::Result<String> {
     print!("{text} > ");
     io::stdout().flush()?;
     let mut s = String::new();
@@ -17,7 +17,7 @@ fn ask(text: &str) -> io::Result<String> {
 pub fn wizard(de: bool) -> Result<(), Box<dyn std::error::Error>> {
     let l = |g, e| if de { g } else { e };
     println!(
-        "Sanctuary 1.0.0 · {}",
+        "Sanctuary 1.1.0 · {}",
         l(
             "Dateisicherung und Wiederherstellung",
             "File backup and recovery"
@@ -31,9 +31,14 @@ pub fn wizard(de: bool) -> Result<(), Box<dyn std::error::Error>> {
         )
     );
     let action = ask(l(
-        "1 Sichern   2 Wiederherstellen   3 Prüfen   4 Inhalt anzeigen   0 Ende",
-        "1 Back up   2 Restore   3 Verify   4 Browse   0 Quit",
+        "1 Sichern   2 Wiederherstellen   3 Prüfen   4 Inhalt anzeigen
+5 Systemabbild und Recovery-USB   0 Ende",
+        "1 Back up   2 Restore   3 Verify   4 Browse
+5 Disk image and recovery USB   0 Quit",
     ))?;
+    if action == "5" {
+        return Ok(crate::system::menu(de)?);
+    }
     if !matches!(action.as_str(), "1" | "2" | "3" | "4") {
         return Ok(());
     }

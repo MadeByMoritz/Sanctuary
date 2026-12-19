@@ -1,0 +1,66 @@
+#!/bin/busybox sh
+export PATH=/bin
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+mkdir -p /run
+touch /run/sanctuary-live
+echo "Sanctuary 1.1 | Offline Recovery"
+for f in /modules/*.ko;do insmod "$f" 2>/dev/null || echo "Driver unavailable: ${f##*/}";done
+sleep 3
+lang=de
+case "$(cat /proc/cmdline)" in *sanctuary.en*) lang=en;; esac
+show() {
+ for disk in /sys/class/block/*; do
+  [ -e "$disk/device" ] || [ -f "$disk/partition" ] || continue
+  echo "/dev/${disk##*/}  $(( $(cat "$disk/size") / 2048 )) MiB"
+ done
+
+}
+attach() {
+ show
+ printf 'Backup partition (/dev/sdb1) > '
+ read -r part || return
+ case "$part" in /dev/*) ;; *) return;; esac
+ [ -b "$part" ] && [ -f "/sys/class/block/${part##*/}/partition" ] || { echo "Partition required"; return; }
+ echo '1 Read-only / Nur lesen   2 Read-write / Schreiben'
+ read -r mode
+ case "$mode" in 1) opts=ro;;2) opts=rw;;*) return;;esac
+ for fs in ext4 exfat ntfs3 vfat;do
+   flags=$opts
+   if [ "$fs" = ext4 ] && [ "$mode" = 1 ];then flags=ro,noload;fi
+   if mount -t "$fs" -o "$flags,nodev,nosuid,noexec" "$part" /backup;then
+     echo "$part -> /backup";ls -la /backup;return
+   fi
+ done
+ echo 'Mount failed. Try ext4 or exFAT.'
+}
+while :; do
+ echo
+ echo 'Sanctuary Recovery | /backup'
+ if [ "$lang" = de ]; then
+ echo '1 Laufwerke   2 Sicherungspartition einbinden   3 Aushaengen'
+ echo '4 Systemabbild   5 Dateien   6 Ordner anzeigen   7 English'
+ echo '8 Neustart   9 Ausschalten'
+ else
+ echo '1 Drives   2 Mount backup partition   3 Unmount'
+ echo '4 System image   5 Files   6 List directory   7 Deutsch'
+ echo '8 Reboot   9 Power off'
+ fi
+ printf 'Recovery > '
+ read -r cmd || { sleep 1;continue; }
+ case "$cmd" in
+  1) show;;
+  2) if grep -qs ' /backup ' /proc/mounts;then echo '/backup busy';else attach;fi;;
+  3) sync;umount /backup;;
+  4|5) if grep -qs ' /backup ' /proc/mounts;then
+        (cd /backup && if [ "$cmd" = 4 ];then sanctuary system --lang "$lang";else sanctuary recovery --lang "$lang";fi)
+       else echo 'Mount /backup first (2)';fi;;
+  6) ls -la /backup;;
+  7) if [ "$lang" = de ];then lang=en;else lang=de;fi;;
+  8|9) sync; if grep -qs ' /backup ' /proc/mounts;then umount /backup || continue;fi
+       if [ "$cmd" = 8 ];then reboot -f;else poweroff -f;fi;;
+ esac
+done

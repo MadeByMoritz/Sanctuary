@@ -1,4 +1,5 @@
 mod console;
+mod system;
 use clap::{Parser, Subcommand};
 use sanctuary::{create_backup, create_plan, list_snapshots, restore_selection, verify_snapshot};
 use std::{path::PathBuf, process::ExitCode};
@@ -18,6 +19,11 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Offline whole-disk backup, verification, restore and recovery USB.
+    System {
+        #[arg(long,value_parser=["de","en"])]
+        lang: Option<String>,
+    },
     /// Interactive recovery with no desktop or network required.
     Recovery {
         #[arg(long,value_parser=["de","en"])]
@@ -86,6 +92,18 @@ fn main() -> ExitCode {
     let cmd = Cli::parse()
         .command
         .unwrap_or(Command::Recovery { lang: None });
+    if let Command::System { lang } = cmd {
+        let de = lang
+            .unwrap_or_else(|| std::env::var("LANG").unwrap_or_default())
+            .starts_with("de");
+        return match system::menu(de) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("Sanctuary: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if let Command::Recovery { lang } = cmd {
         let de = lang
             .or_else(|| {
@@ -120,7 +138,7 @@ fn main() -> ExitCode {
 
 fn run(command: Command) -> sanctuary::Result<()> {
     match command {
-        Command::Recovery { .. } => unreachable!(),
+        Command::System { .. } | Command::Recovery { .. } => unreachable!(),
         Command::Contents {
             repository,
             snapshot,
