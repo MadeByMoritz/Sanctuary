@@ -44,11 +44,27 @@ Der gemeinsame Implementierungsweg lautet: ein bestehendes Orbit-Widget oder ein
 
 ## Repository-Status
 
-**Geprüfter Tatsachenstand:** Bestätigt: Öffentlicher Platzhalter mit einem README.MD. Kein Backup-/Restore-Code, CLI oder GUI auf main.
+**Ausgangszustand:** Das Repository enthielt vor Beginn dieser Implementierungsarbeit nur dieses README.
+**Aktueller lokaler Stand:** Eine erste Rust-CLI-Grundlage für lokale Datei-Snapshots ist ergänzt; Funktionen und Grenzen sind unten aufgeführt. Das ist weder ein Stable-Release noch ein Produktionsreife-Nachweis. GUI, privilegierte Systemoperationen und die übrigen geplanten Produktflächen sind nicht implementiert.
 
-Vor der Arbeit wurde der tatsächliche öffentliche Repositoryzustand geprüft. `Sanctuary` ist in GitHub unter `MadeByMoritz/Sanctuary` auffindbar. Ein konkreter Implementierungsnachweis wird für keine Funktion unterstellt, wenn kein Code, Manifest oder dokumentierter Build vorliegt. Platzhalter-Repositories haben einen README-, Beschreibung- oder Initialisierungsstand, aber noch keine belastbare Produktimplementierung. Der aktuelle Stand darf nicht als „Beta“, „Stable“, „fertig“ oder „produktionsbereit“ dargestellt werden.
+Implementiert ist derzeit ausschließlich die unten beschriebene lokale CLI-Basis. Alles Weitere in dieser Spezifikation bleibt geplant, optional oder offen, bis Code und Tests es belegen. Der aktuelle Stand darf nicht als „Beta“, „Stable“, „fertig“ oder „produktionsbereit“ dargestellt werden.
 
-Das Repository darf nur dann als implementiert gelten, wenn der Quellbaum ausführbare Pfade enthält, die automatisiert gebaut werden und Tests oder reproduzierbare Buildlogs existieren. Dokumentation gilt selbst als Implementierung der Dokumentation, nicht als Produktcode. Keine Abnahmebox wird angekreuzt, ohne Artefakt, Commit, Testlauf oder verifizierten Remote-Stand.
+### Implementierte CLI-Grundlage (Schema 1)
+
+Die textbasierte Rust-CLI kann Verzeichnisse mit regulären Dateien in einem lokalen Repository sichern, Snapshots auflisten und prüfen sowie in ein neues Zielverzeichnis wiederherstellen. `plan` erzeugt eine Vorschau samt Bestätigungshash; `backup` verlangt diesen Hash erneut. Ein Repository wird durch ein versioniertes `repository.json` markiert; vorhandene, nicht leere Verzeichnisse werden nicht stillschweigend übernommen. Snapshots werden erst nach dem Staging ihres Manifests sichtbar. Dateiobjekte sind SHA-256-geprüft und dedupliziert. Restore prüft die Objekte vorab, schreibt zunächst in ein temporäres Verzeichnis und veröffentlicht das Ziel ohne vorhandene Ziele zu überschreiben. Symlinks und Spezialdateien im Quellbaum werden abgelehnt. CLI-Ausgaben können bei Plan, Snapshotliste, Verify und Restore als JSON ausgegeben werden.
+
+```sh
+cargo run -- plan --source /pfad/zu/dateien --repository /pfad/zum/repository
+cargo run -- backup --source /pfad/zu/dateien --repository /pfad/zum/repository --confirm PLAN_HASH
+cargo run -- snapshots --repository /pfad/zum/repository
+cargo run -- verify --repository /pfad/zum/repository --snapshot SNAPSHOT_ID
+cargo run -- restore --repository /pfad/zum/repository --snapshot SNAPSHOT_ID --destination /pfad/zum/neuen-ziel --dry-run
+cargo run -- restore --repository /pfad/zum/repository --snapshot SNAPSHOT_ID --destination /pfad/zum/neuen-ziel
+```
+
+**Wichtige Grenzen:** Diese Stufe zielt auf Linux/Debian und benötigt `/proc` für descriptor-basierte Quellpfade. Die Daten werden unverschlüsselt gespeichert; SHA-256 erkennt Beschädigung, authentifiziert aber weder Repository noch Manifest. Es gibt keine konsistente Momentaufnahme laufender Anwendungen, keine Erhaltung von Eigentümer, ACLs, xattrs oder Zeitstempeln, keine System-/Boot-/LUKS-Sicherung, keine Retention, keinen Scheduler und keine Privilegien-/IPC-Schicht. Verwende diese Vorabversion nicht als einzige verlässliche Sicherung wichtiger Daten. Die Schema-Version ist versioniert, aber es gibt noch keine Migrations- oder Kompatibilitätsgarantie.
+
+Der Build lässt sich mit `cargo test` und `cargo clippy --all-targets --all-features -- -D warnings` prüfen. Diese automatisierten Prüfungen sind kein Hardware-, Recovery-, Sicherheits-, Lizenz- oder Release-Review.
 
 ## Produktvision für Sanctuary
 
@@ -4684,7 +4700,7 @@ Diese Ergänzung beschreibt eine gemeinsame Orbit-UI für das geplante Sanctuary
 
 ## 68.2 Repositorybefund Orbit
 
-**Ziel.** Orbit 1.0.0-Kontext und der lokale Orbit-Checkout dbe7d73f dienen als Inspect-Referenz. Diese Verantwortung wird als semantischer UI-/Backendvertrag formuliert, nicht als Behauptung einer aktuellen Umsetzung. **Orbit-Integration.** Sanctuary enthält in der Repositorykopie kein GUI- oder Backendprodukt. Die Darstellung soll vorhandene Orbit-Kit-Klassen, Theme-Slots, Widget-Fokus und Tastaturlogik verwenden, wenn diese tatsächlich in einem zukünftigen Sanctuary-Client existieren.
+**Ziel.** Orbit 1.0.0-Kontext und der lokale Orbit-Checkout dbe7d73f dienen als Inspect-Referenz. Diese Verantwortung wird als semantischer UI-/Backendvertrag formuliert, nicht als Behauptung einer GUI-Umsetzung. **Orbit-Integration.** Sanctuary besitzt eine erste CLI-/Datei-Backend-Grundlage, aber kein GUI-Produkt. Die Darstellung soll vorhandene Orbit-Kit-Klassen, Theme-Slots, Widget-Fokus und Tastaturlogik verwenden, wenn diese tatsächlich in einem zukünftigen Sanctuary-Client existieren.
 
 **CLI- und Recovery-Unabhängigkeit.** Die Dokumentation darf keine implementierte Sanctuary-Oberfläche behaupten. Die GUI darf keinen zusätzlichen Rootpfad oder geheimes Datenmodell erzeugen. Der CLI-/TTY-Pfad muss dieselben Plan-, Job-, Geräte-, Snapshot-, Schlüssel- und Fehlerobjekte unabhängig darstellen können.
 
@@ -5284,6 +5300,6 @@ Die Orbit-/Orbit-Kit-Integration darf erst als implementiert/ungeprüft markiert
 
 ## 69.8 Quelle und aktueller Dokumentationsstatus
 
-Der eingesehene Orbit-Checkout enthält `crates/orbit-kit`, `crates/orbit-i18n`, `crates/orbit-look`, `crates/orbit-settings-app`, `docs/KIT.md`, `docs/I18N.md`, `docs/THEMES.md`, `docs/COLORS.md`, `docs/HANDOFF.md` und `docs/PACKAGING.md`. Der PinkStarOS-Roadmap-Stand nennt Umbra als Arbeitsname für Recovery und Backup und Sanctuary als geplantes Recoverability-Projekt. Die Repositorykopie von Sanctuary bleibt Planning Only.
+Der eingesehene Orbit-Checkout enthält `crates/orbit-kit`, `crates/orbit-i18n`, `crates/orbit-look`, `crates/orbit-settings-app`, `docs/KIT.md`, `docs/I18N.md`, `docs/THEMES.md`, `docs/COLORS.md`, `docs/HANDOFF.md` und `docs/PACKAGING.md`. Der PinkStarOS-Roadmap-Stand nennt Umbra als Arbeitsname für Recovery und Backup und Sanctuary als geplantes Recoverability-Projekt. Die CLI-Grundlage ersetzt diese Spezifikation nicht; alle nicht ausdrücklich als implementiert beschriebenen Bereiche bleiben Planung.
 
-Kein implementierter Recovery-Command, kein Backupbackend, kein GUI-Frontend und kein CLI wurde in dieser Dokumenterstellung hinzugefügt. Es wurden keine Laufwerks-, Mount-, Restore-, Format-, Bootloader-, LUKS- oder Repositoryoperationen ausgeführt. Es wurde kein Git-Push durchgeführt. Die weiter oben beschriebenen Schnittstellen sind Vorschläge, bis sie in einem separaten Implementierungszyklus geprüft und freigegeben werden.
+Es wurden keine Laufwerks-, Mount-, Format-, Bootloader- oder LUKS-Operationen ausgeführt. Es wurde kein Git-Push durchgeführt. Die weiter oben beschriebenen Schnittstellen sind Vorschläge, bis sie implementiert, geprüft und freigegeben werden.
