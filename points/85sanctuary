@@ -1,0 +1,1 @@
+DPkg::Pre-Invoke { "if test -e /var/lib/sanctuary-points/pending/order; then echo 'Sanctuary: restart or cancel the pending restore before upgrading' >&2; exit 1; fi; if test -x /usr/lib/sanctuary/points && test -f /var/lib/sanctuary-points/enabled; then /usr/lib/sanctuary/points apt || echo 'Sanctuary: snapshot skipped' >&2; fi"; };

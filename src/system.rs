@@ -33,6 +33,7 @@ fn number(dir: &Path, name: &str) -> Res<u64> {
 struct Disk {
     path: PathBuf,
     dev: u64,
+    seq: u64,
     size: u64,
     sector: u32,
     model: String,
@@ -80,6 +81,7 @@ impl Disk {
         Ok(Self {
             path,
             dev,
+            seq: number(&dir, "diskseq").unwrap_or(0),
             size,
             sector,
             model,
@@ -113,7 +115,7 @@ impl Disk {
             let mut descriptor = [0; 72];
             f.read_exact(&mut descriptor)?;
             require(
-                !descriptor[40..].starts_with(b"SANCTUARY_11 "),
+                !descriptor[40..].starts_with(b"SANCTUARY_"),
                 "Recovery medium protected",
             )?;
         }
@@ -259,8 +261,9 @@ fn iso(f: &mut File) -> Res<Image> {
     f.read_exact(&mut descriptor)?;
     require(
         descriptor.starts_with(b"\x01CD001\x01")
-            && descriptor[40..72].starts_with(b"SANCTUARY_11 "),
-        "Expected Sanctuary 1.1 hybrid ISO",
+            && (descriptor[40..72].starts_with(b"SANCTUARY_11 ")
+                || descriptor[40..72].starts_with(b"SANCTUARY_12 ")),
+        "Expected Sanctuary recovery ISO",
     )?;
     f.rewind()?;
     let digest = copy_n(f, &mut io::sink(), size, Sha256::new())?;
@@ -372,27 +375,8 @@ pub fn menu(de: bool) -> Res<()> {
         );
         if op != "3" {
             let disk = choose(de, usb)?;
-            if usb {
-                require(
-                    disk.usb && disk.sector == 512 && disk.size >= image.size,
-                    "Expected USB disk with 512-byte sectors and sufficient space",
-                )?
-            } else {
-                same_geometry(&image, &disk)?;
-            }
-            let mut target = disk.open(true)?;
             println!("{path:?} → {}", disk.path.display());
-            confirm(&disk, de)?;
-            let prefix = if usb {
-                Vec::new()
-            } else {
-                header(image.size, image.sector)
-            };
-            if usb && disk.size - image.size >= 32768 {
-                target.seek(SeekFrom::End(-32768))?;
-                target.write_all(&[0; 32768])?;
-            }
-            write_checked(&mut source, &mut target, &image, &prefix)?;
+            flash(&mut source, &image, &disk, usb, || confirm(&disk, de))?;
         }
     } else {
         return Ok(());
@@ -404,6 +388,96 @@ pub fn menu(de: bool) -> Res<()> {
     Ok(())
 }
 
+fn flash(
+    source: &mut File,
+    image: &Image,
+    disk: &Disk,
+    usb: bool,
+    authorize: impl FnOnce() -> Res<()>,
+) -> Res<()> {
+    if usb {
+        require(
+            disk.usb && disk.sector == 512 && disk.size >= image.size,
+            "Expected USB disk with 512-byte sectors and sufficient space",
+        )?
+    } else {
+        same_geometry(image, disk)?;
+    }
+    let mut target = disk.open(true)?;
+
+    authorize()?;
+    let prefix = if usb {
+        Vec::new()
+    } else {
+        header(image.size, image.sector)
+    };
+    if usb && disk.size - image.size >= 32768 {
+        target.seek(SeekFrom::End(-32768))?;
+        target.write_all(&[0; 32768])?;
+    }
+
+    write_checked(source, &mut target, image, &prefix)
+}
+impl Disk {
+    fn key(&self) -> String {
+        hex::encode(Sha256::digest(format!("{self:?}").as_bytes()))
+    }
+}
+pub fn drive(op: &str, key: &str, path: &Path, confirmation: &str) -> Res<()> {
+    if op == "list" {
+        for d in disks()?.into_iter().filter(|d| d.seq != 0 && !d.readonly) {
+            println!(
+                "{}\t{}\t{}\t{} MiB · {:?} {:?}",
+                d.key(),
+                d.path.display(),
+                d.usb,
+                d.size >> 20,
+                d.model,
+                d.serial
+            );
+        }
+        return Ok(());
+    }
+    require(path.is_absolute(), "Absolute path required")?;
+    if op == "verify" {
+        let image = validate(&mut regular(path)?)?;
+        println!(
+            "{} bytes · SHA-256 {}",
+            image.size,
+            hex::encode(image.digest)
+        );
+        return Ok(());
+    }
+    require(
+        matches!(op, "backup" | "restore" | "usb"),
+        "Invalid operation",
+    )?;
+    let disk = disks()?
+        .into_iter()
+        .find(|d| d.seq != 0 && d.key() == key)
+        .ok_or_else(|| invalid("Drive changed. Refresh list."))?;
+    let expected = if op == "backup" { "SAVE" } else { "ERASE" };
+    require(
+        confirmation == format!("{expected} {}", disk.path.display()),
+        "Confirmation mismatch",
+    )?;
+    if op == "backup" {
+        require(
+            path.extension().is_some_and(|ext| ext == "san"),
+            "Expected .san",
+        )?;
+        let mut source = disk.open(false)?;
+        return save(&mut source, disk.size, disk.sector, path);
+    }
+    let mut source = regular(path)?;
+    let usb = op == "usb";
+    let image = if usb {
+        iso(&mut source)?
+    } else {
+        validate(&mut source)?
+    };
+    flash(&mut source, &image, &disk, usb, || Ok(()))
+}
 #[cfg(test)]
 mod tests {
     use super::*;

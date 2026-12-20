@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+case "$1" in prereqs) exit 0;; esac
+. /usr/share/initramfs-tools/hook-functions
+copy_exec /usr/bin/sanctuary /bin/sanctuary
+copy_exec /usr/bin/cmp /bin/sanctuary-cmp

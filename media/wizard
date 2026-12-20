@@ -1,0 +1,123 @@
+#!/bin/busybox sh
+# Offline disk wizard. No paths or commands need to be typed.
+set -f
+de=0
+[ "$1" = de ] && de=1
+label(){ if [ "$de" = 1 ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+title(){
+ printf '\033[0m\033[2J\033[H\033[45;97m   PinkStarOS     Sanctuary  1.2     Recovery                              \033[0m\n\n'
+ printf '   \033[1m%s\033[0m\n\n' "$1"
+}
+choose(){
+ heading=$1
+ shift
+ [ "$#" -gt 0 ] || { label 'Keine passenden Eintraege.' 'No matching options.'; return 1; }
+ cursor=1
+ while :;do
+   title "$heading"
+   index=0
+   for entry do
+     index=$((index+1))
+     [ $(( (index-1)/10 )) = $(( (cursor-1)/10 )) ] || continue
+     if [ "$index" = "$cursor" ];then
+       selected=$entry
+       printf '   \033[47;30m > %-67.67s \033[0m\n' "$entry"
+     else
+       printf '     %-67.67s\n' "$entry"
+     fi
+   done
+   printf '\n   %s / %s    ' "$cursor" "$#"
+   label 'Pfeile   Enter = Auswaehlen   Q = Zurueck' 'Arrows   Enter = Select   Q = Back'
+   printf '\n'
+   read -rsn 1 key || return 1
+   case "$key" in
+     A|k) [ "$cursor" = 1 ] || cursor=$((cursor-1));;
+     B|j) [ "$cursor" = "$#" ] || cursor=$((cursor+1));;
+     '') return 0;;
+     q|Q) return 1;;
+   esac
+ done
+}
+partition(){
+ set --
+ set +f
+ for p in /sys/class/block/*; do
+   [ -f "$p/partition" ] || continue
+   part=/dev/${p##*/}
+   [ -b "$part" ] || continue
+   set -- "$@" "$part   $(( $(cat "$p/size")/2048 )) MiB"
+ done
+ set -f
+ choose "$(label 'Separates Medium fuer die Sicherung' 'Separate storage for the image')" "$@" || return 1
+ part=${selected%% *}
+ if [ "$action" = 1 ];then
+   choose "$part   $(label 'Zum Schreiben einbinden?' 'Mount for writing?')" "$(label Abbrechen Cancel)" "$(label Einbinden Mount)" && [ "$cursor" = 2 ] || return 1
+   mode=rw
+ else mode=ro;fi
+ for fs in ext4 exfat ntfs3 vfat;do
+   flags=$mode
+   [ "$fs:$mode" != ext4:ro ] || flags=ro,noload
+   if mount -t "$fs" -o "$flags,nodev,nosuid,noexec" "$part" /backup 2>/dev/null;then return 0;fi
+ done
+ label 'Einbinden fehlgeschlagen.' 'Could not mount partition.'
+ return 1
+}
+job(){
+ if [ "$action" = 1 ];then
+   file="/backup/System-$(date +%Y%m%d-%H%M%S).san"
+ else
+   set --
+   set +f
+   for f in /backup/*.san;do
+     [ -f "$f" ] && [ ! -L "$f" ] || continue
+     case "$f" in *[![:print:]]*) continue;; esac
+     set -- "$@" "$f"
+   done
+   set -f
+   choose "$(label 'Abbild auswaehlen' 'Choose disk image')" "$@" || return
+   file=$selected
+   if [ "$action" = 3 ]; then sanctuary drive verify none "$file";return;fi
+ fi
+ sanctuary drive list >/run/devices || return
+ set --
+ while read -r id name usb rest; do
+    case "$part" in "$name"[0-9]*|"$name"p[0-9]*) continue;;esac
+    set -- "$@" "$name  $rest"
+ done </run/devices
+ if [ "$action" = 1 ]; then
+   prompt=$(label 'Quelle  -  Sicherung inklusive freiem Speicher' 'Source  -  includes unused space')
+   op=backup;word=SAVE
+ else
+   prompt=$(label 'Ziellaufwerk zum Ueberschreiben' 'Target drive to overwrite')
+   op=restore;word=ERASE
+ fi
+ choose "$prompt" "$@" || return
+ disk=${selected%% *}
+ keyid=$(awk -v d="$disk" '$2==d {print $1}' /run/devices)
+ [ -n "$keyid" ] || return
+ if [ "$op" = backup ];then
+   text=$(label 'Unverschluesselt sichern' 'Save unencrypted image')
+ else
+   text=$(label 'ALLE DATEN AUF DEM ZIEL LOESCHEN' 'ERASE ALL DATA ON TARGET')
+ fi
+ choose "$selected
+   $part   $file" "$(label Abbrechen Cancel)" "$text  $disk" && [ "$cursor" = 2 ] || return
+ title "$text   $disk"
+ sanctuary drive "$op" "$keyid" "$file" "$word $disk"
+}
+while :; do
+ choose "$(label Systemabbilder 'System images')" "$(label 'Laufwerk sichern' 'Back up disk')" "$(label 'Laufwerk wiederherstellen' 'Restore disk')" "$(label 'Abbild pruefen' 'Verify image')" "$(label 'Weitere Werkzeuge' 'Other tools')" "$(label Ausschalten 'Power off')" || break
+ action=$cursor
+ case "$action" in
+ 4) break;;
+ 5) sync; poweroff -f;exit;;
+ esac
+ if partition; then
+   if job;then label 'Abgeschlossen und geprueft.' 'Completed and verified.'; fi
+   sync
+   umount /backup || break
+ fi
+ printf '\n   Enter\n'
+ read -r answer || break
+done
+printf '\033[0m\033[2J\033[H'

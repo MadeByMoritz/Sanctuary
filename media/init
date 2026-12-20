@@ -7,11 +7,12 @@ mount -t devtmpfs devtmpfs /dev
 exec </dev/console >/dev/console 2>&1
 mkdir -p /run
 touch /run/sanctuary-live
-echo "Sanctuary 1.1 | Offline Recovery"
+echo "Sanctuary 1.2 | Offline Recovery"
 for f in /modules/*.ko;do insmod "$f" 2>/dev/null || echo "Driver unavailable: ${f##*/}";done
 sleep 3
 lang=de
 case "$(cat /proc/cmdline)" in *sanctuary.en*) lang=en;; esac
+case "$(cat /proc/cmdline)" in *console=ttyS0*) ;; *) /bin/busybox sh /wizard "$lang";; esac
 show() {
  for disk in /sys/class/block/*; do
   [ -e "$disk/device" ] || [ -f "$disk/partition" ] || continue
@@ -43,15 +44,16 @@ while :; do
  if [ "$lang" = de ]; then
  echo '1 Laufwerke   2 Sicherungspartition einbinden   3 Aushaengen'
  echo '4 Systemabbild   5 Dateien   6 Ordner anzeigen   7 English'
- echo '8 Neustart   9 Ausschalten'
+ echo '8 Neustart   9 Ausschalten   0 Assistent'
  else
  echo '1 Drives   2 Mount backup partition   3 Unmount'
  echo '4 System image   5 Files   6 List directory   7 Deutsch'
- echo '8 Reboot   9 Power off'
+ echo '8 Reboot   9 Power off   0 Wizard'
  fi
  printf 'Recovery > '
  read -r cmd || { sleep 1;continue; }
  case "$cmd" in
+  0) if ! grep -qs " /backup " /proc/mounts; then /bin/busybox sh /wizard "$lang";fi;;
   1) show;;
   2) if grep -qs ' /backup ' /proc/mounts;then echo '/backup busy';else attach;fi;;
   3) sync;umount /backup;;

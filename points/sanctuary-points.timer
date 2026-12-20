@@ -1,0 +1,7 @@
+[Unit]
+Description=Sanctuary daily restore point
+ConditionPathExists=/var/lib/sanctuary-points/enabled
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15min

@@ -1,3 +1,4 @@
+mod system;
 use orbit_i18n::{Language, tr};
 use orbit_kit::{
     ActionKind, App, WidgetId,
@@ -11,11 +12,14 @@ use sanctuary::{
     restore_selection, timestamp, verify_snapshot,
 };
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
+use system::{Page, Panel};
 #[derive(Clone, Copy, PartialEq)]
 enum Cmd {
     System,
     Build,
-    Terminal,
+    Page(Page),
+    Device,
+    Task(&'static str),
     Mode(bool),
     Field(usize),
     Pick(usize),
@@ -31,10 +35,13 @@ enum Cmd {
 struct Form {
     backup: bool,
     system: bool,
-    fields: [String; 5],
+    fields: [String; 7],
+    panel: Panel,
     id: Option<Uuid>,
 }
 enum Work {
+    UpdatedIso(String, String),
+    Updated(Panel, String),
     List(Vec<SnapshotSummary>, usize),
     Info(String),
     Preview(String, String),
@@ -64,9 +71,18 @@ impl Form {
             } else {
                 tr("Ordner wählen")
             };
-            return match orbit_picker::folder(title) {
+            let picker = match i {
+                6 => orbit_picker::file(tr("Startfähige Sanctuary-ISO"), "ISO", &["*.iso"]),
+                5 if self.panel.page == Page::Restore => {
+                    orbit_picker::file(tr("Systemabbild"), "Sanctuary", &["*.san"])
+                }
+                _ => orbit_picker::folder(title),
+            };
+            return match picker {
                 Ok(Some(dir)) => {
-                    let path = if i == 2 {
+                    let path = if i == 5 && self.panel.page == Page::Backup {
+                        dir.join("System.san")
+                    } else if i == 2 {
                         dir.join("Sanctuary-Restore")
                     } else {
                         dir
@@ -90,14 +106,19 @@ impl Form {
                 return Ok(Work::Info(tr("Ordner wählen").into()));
             }
             let out = std::process::Command::new("/usr/bin/sanctuary-media")
-                .arg(dir.join("Sanctuary-1.1.iso"))
+                .arg(dir.join("Sanctuary-1.2.iso"))
                 .output();
             return Ok(Work::Info(match out {
-                Ok(o) if o.status.success() => format!(
-                    "{} {}",
-                    tr("ISO erstellt"),
-                    String::from_utf8_lossy(&o.stdout)
-                ),
+                Ok(o) if o.status.success() => {
+                    return Ok(Work::UpdatedIso(
+                        dir.join("Sanctuary-1.2.iso").display().to_string(),
+                        format!(
+                            "{} {}",
+                            tr("ISO erstellt"),
+                            String::from_utf8_lossy(&o.stdout)
+                        ),
+                    ));
+                }
                 Ok(o) => format!(
                     "{} {}",
                     tr("Vorgang fehlgeschlagen"),
@@ -106,28 +127,10 @@ impl Form {
                 Err(e) => e.to_string(),
             }));
         }
-        if cmd == Cmd::Terminal {
-            let status = std::process::Command::new("/usr/bin/komet")
-                .args([
-                    "-e",
-                    "/usr/bin/su",
-                    "-",
-                    "root",
-                    "-c",
-                    if orbit_i18n::language() == Language::German {
-                        "/usr/bin/sanctuary system --lang de"
-                    } else {
-                        "/usr/bin/sanctuary system --lang en"
-                    },
-                ])
-                .status();
-            return Ok(Work::Info(if status.is_ok_and(|s| s.success()) {
-                String::new()
-            } else {
-                tr("Im Terminal ausführen").to_owned() + " · sudo sanctuary system"
-            }));
+        if let Cmd::Task(task) = cmd {
+            return Ok(self.task(task, token));
         }
-        let [repo, src, dest, part, _] = self.fields.each_ref().map(PathBuf::from);
+        let [repo, src, dest, part, ..] = self.fields.each_ref().map(PathBuf::from);
         if repo.as_os_str().is_empty() {
             return Err(SanctuaryError::InvalidRepository);
         }
@@ -247,7 +250,8 @@ impl Ui {
         let b = Button::new(label);
         let b = match cmd {
             Cmd::Mode(on) => b.checked(!self.form.system && self.form.backup == on),
-            Cmd::System => b.checked(self.form.system),
+            Cmd::Page(p) if p == self.form.panel.page => b.kind(ButtonKind::Default),
+            Cmd::System if self.form.system => b.kind(ButtonKind::Default),
             Cmd::Confirm | Cmd::Preview => b.kind(ButtonKind::Default),
             _ => b,
         };
@@ -296,16 +300,7 @@ impl Ui {
         app.update_props(scroll, |p| p.flex = 1.);
         let body = app.add_child(scroll, Flex::column().spacing(9.).padding(Insets::all(6.)));
         if self.form.system {
-            app.add_child(
-                body,
-                Label::new(tr("Rettungsstick erstellen")).style(LabelStyle::Bold),
-            );
-            app.add_child(body,Label::paragraph(tr("1. Erstelle eine startfähige ISO für x86-64 mit BIOS oder UEFI ohne Secure Boot. Du kannst auch eine vorhandene Sanctuary-ISO verwenden.")));
-            self.field(app, body, 4, tr("Ordner für die ISO"), "/home/…");
-            self.button(app, body, tr("ISO erstellen"), Cmd::Build);
-            app.add_child(body,Label::paragraph(tr("2. Hänge den USB-Stick aus und wähle im Systemmenü die 4. Alle Daten auf dem gewählten Stick gehen verloren.")));
-            app.add_child(body, Label::new(tr("Systemabbild")).style(LabelStyle::Bold));
-            app.add_child(body,Label::paragraph(tr("3. Starte vom Stick und binde ein separates Sicherungslaufwerk ein. Wähle 4 zum Sichern oder Wiederherstellen. Das Abbild ist unverschlüsselt. Eine Wiederherstellung überschreibt das gesamte Ziellaufwerk.")));
+            self.system_view(app, body);
         } else {
             self.field(app, body, 0, tr("Sicherungsordner"), "/media/USB/Sanctuary");
             if self.form.backup {
@@ -365,9 +360,7 @@ impl Ui {
                 Label::new(tr("Vorgang läuft. Fenster geöffnet lassen.")),
             );
         } else if self.form.system {
-            app.add_child(foot, Label::new("sudo sanctuary system"));
-            space(app, foot);
-            self.button(app, foot, tr("Systemmenü in Komet"), Cmd::Terminal);
+            self.system_footer(app, foot);
         } else if self.token.is_some() {
             self.button(app, foot, tr("Abbrechen"), Cmd::Cancel);
             space(app, foot);
@@ -397,6 +390,14 @@ impl Ui {
         self.token = None;
         self.message = match res {
             Err(e) => error(e),
+            Ok(Work::UpdatedIso(path, msg)) => {
+                self.form.fields[6] = path;
+                msg
+            }
+            Ok(Work::Updated(panel, msg)) => {
+                self.form.panel = panel;
+                msg
+            }
             Ok(Work::Info(s)) => s,
             Ok(Work::Preview(s, h)) => {
                 self.token = Some(h);
@@ -510,6 +511,18 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
                     ui.token = None;
                     ui.message.clear();
                 }
+                (Cmd::Page(page), ActionKind::Clicked) => {
+                    ui.form.panel = Panel::default();
+                    ui.form.panel.page = page;
+                    ui.form.fields[5].clear();
+                    ui.token = None;
+                    ui.message.clear();
+                }
+                (Cmd::Device, ActionKind::Selected(Some(i))) => {
+                    ui.form.panel.selected = i;
+                    ui.token = None;
+                    ui.message.clear();
+                }
                 (Cmd::System, ActionKind::Clicked) => {
                     ui.form.system = true;
                     ui.message.clear();
@@ -522,7 +535,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 (
                     Cmd::Pick(_)
                     | Cmd::Build
-                    | Cmd::Terminal
+                    | Cmd::Task(_)
                     | Cmd::Load
                     | Cmd::Verify
                     | Cmd::Browse
@@ -530,7 +543,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
                     | Cmd::Confirm,
                     ActionKind::Clicked,
                 ) => {
-                    if cmd == Cmd::Confirm && ui.token.is_none() {
+                    if matches!(cmd, Cmd::Confirm | Cmd::Task("apply")) && ui.token.is_none() {
                         return;
                     }
                     let token = ui.token.take().unwrap_or_default();

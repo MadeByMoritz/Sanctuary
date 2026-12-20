@@ -1,19 +1,31 @@
 # Sanctuary · Recovery ohne Desktop
 
+## Wiederherstellungspunkte
+
+Wähle **Recovery → System und USB → Wiederherstellungspunkte**. Mit **Jetzt erstellen** speicherst du einen manuellen Punkt. Über **Punkte laden** kannst du nach grafischer Adminfreigabe die Automatik ein- oder ausschalten. Beim Einschalten entsteht zuerst ein Punkt. Danach erstellt Sanctuary täglich und vor der ersten Paketänderung über APT pro Tag je einen Punkt. Fehler beim automatischen Sichern brechen APT nicht ab. Die letzten vier Punkte bleiben erhalten, einschließlich manueller Punkte.
+
+Wähle einen Punkt, prüfe Datum und Uhrzeit und klicke auf **Zurücksetzen vormerken**. Nach der Prüfung und Vorbereitung kannst du die Vormerkung noch aufheben. Speichere deine Arbeit und starte den Rechner neu. Bis dahin pausieren APT-Änderungen. Falls die Vormerkung nach dem Neustart bestehen bleibt, prüfe die Boot-Konfiguration oder hebe sie auf.
+
+Die lokalen Archive unter `/var/lib/sanctuary-points` enthalten `/usr`, `/etc` und `/var/lib/dpkg`, einschließlich vertraulicher Systemdaten. Nur root erhält Zugriff. Sie sind unverschlüsselt. Programme und Systemkonfiguration werden auf den gewählten Stand zurückgesetzt, auch Sicherheitsupdates. Prüfe danach verfügbare Updates. Benutzerverzeichnisse, Datenbanken, zusätzliche Anwendungsdaten unter `/var`, `/opt`, EFI und Kernel unter `/boot` werden nicht zurückgesetzt. Änderungen an Konten, Kerneldateien oder der Mount-Konfiguration können die Rückkehr zum Punkt verhindern. Sichere wichtige Daten zusätzlich extern.
+
+Die Vorbereitung benötigt freien Platz für die entpackten Verzeichnisse und eine Reserve von 3 GiB. Das alte Verzeichnis bleibt nach dem Wechsel unter `previous` bis zur nächsten Vorbereitung erhalten. Das Verfahren setzt ein gemeinsames Linux-Root-Dateisystem ohne separate Mounts in den gesicherten Bäumen, Debian initramfs-tools und einen unterstützten Verzeichnistausch voraus. Getestet mit ext4. Die Sicherung ist eine laufende Dateikopie, kein atomarer Snapshot aller Dienste.
+
 ## Systemabbild und Rettungsstick
 
-1. Verwende ein eigenes Sanctuary-1.1-ISO oder erstelle es in **Recovery → System und USB** oder mit `sanctuary-media "$HOME/Sanctuary-1.1.iso"`. Auf Debian amd64 braucht der Bau einen lesbaren Kernel mit passenden Modulen, GRUB für PC und EFI, BusyBox, kmod, binutils, cpio, gzip, xz-utils, mtools, xorriso und ggf. zstd. Das fertige ISO braucht diese Werkzeuge nicht.
-2. Hänge alle Partitionen eines entbehrlichen USB-Sticks aus. Starte `sudo sanctuary system --lang de` oder öffne das Systemmenü in Komet mit dem Root-Passwort. Wähle **4**, gib den ISO-Pfad an und prüfe Größe und Modell. Verwende nur ein vertrauenswürdiges ISO. Das Schreiben löscht die vorhandene Partitionierung. Ein USB-Laufwerk mit 512 Byte logischer Sektorgröße ist erforderlich. Dies ist keine sichere Datenlöschung.
+1. Verwende ein eigenes Sanctuary-1.2-ISO oder erstelle es in **Recovery → System und USB** oder mit `sanctuary-media "$HOME/Sanctuary-1.2.iso"`. Auf Debian amd64 braucht der Bau einen lesbaren Kernel mit passenden Modulen, GRUB für PC und EFI, BusyBox, kmod, binutils, cpio, gzip, xz-utils, mtools, xorriso und ggf. zstd. Das fertige ISO braucht diese Werkzeuge nicht.
+2. Hänge alle Partitionen eines entbehrlichen USB-Sticks aus. Wähle in **Recovery → System und USB → Recovery-USB** die ISO und **Laufwerke laden**. Wähle das Ziel, prüfe Modell und Größe und bestätige mit **USB-Stick überschreiben**. Die grafische Adminfreigabe erfordert einen Polkit-Agenten. Verwende nur ein vertrauenswürdiges ISO. Das Schreiben löscht die vorhandene Partitionierung. Ein USB-Laufwerk mit 512 Byte logischer Sektorgröße ist erforderlich. Dies ist keine sichere Datenlöschung.
 3. Fahre den Rechner vollständig herunter. Starte den Stick über das Bootmenü (x86-64, BIOS oder UEFI ohne Secure Boot, US-Tastenbelegung). Der Stick läuft lokal mit Root-Rechten. Halte ihn unter Verschluss.
-4. Wähle **2** und binde eine Partition auf einem separaten Sicherungslaufwerk ein. Empfohlen wird ext4. Zum Erstellen **2** für Schreibzugriff wählen, zum Zurückspielen **1** für Lesezugriff. Das Systemlaufwerk selbst muss ausgehängt bleiben.
-5. Wähle **4 → 1**, das ganze Quelllaufwerk und einen neuen Dateinamen wie `laptop.san`. Eine Sicherung benötigt die gesamte Laufwerksgröße plus 56 Byte und Platz für das Dateisystem. Auch freier Speicher, gelöschte Daten und Schlüssel können enthalten sein. Sanctuary fügt keine Verschlüsselung hinzu. Verifiziere die Sicherung über **4 → 3**.
-6. Im Notfall **4 → 2** wählen. Nur ein gleich großes Laufwerk mit identischer logischer Sektorgröße ist zulässig. **Die Bestätigung mit ERASE und dem Gerätenamen überschreibt alle Partitionen und alle neueren Dateien auf dem Ziel.** Stromversorgung sichern, nicht unterbrechen und auf die Rückleseprüfung warten. Mit **9** ausschalten und den Stick entfernen.
+4. Wähle im Vollbildassistenten mit Pfeiltasten und Enter zwischen Sichern, Wiederherstellen und Prüfen. Q geht zurück. Nutze eine separate ext4-Partition als Sicherungsmedium. Das Systemlaufwerk selbst muss ausgehängt bleiben. Die Dateien werden automatisch im Stammverzeichnis der Sicherungspartition benannt. Für andere Pfade gibt es **Weitere Werkzeuge**.
+5. Ein Abbild benötigt die gesamte Laufwerksgröße plus 56 Byte und Platz für das Dateisystem. Auch freier Speicher, gelöschte Daten und Schlüssel können enthalten sein. Sanctuary fügt keine Verschlüsselung hinzu.
+6. **Zurückspielen überschreibt das gesamte Ziel.** Größe und logische Sektorgröße müssen exakt passen. Stromversorgung sichern, nicht unterbrechen und auf die Rückleseprüfung warten. Danach ausschalten und den Stick entfernen.
 
-Pro Abbild wird ein ganzes Laufwerk einschließlich Partitionstabelle und EFI-Partition kopiert. Firmware, UEFI-NVRAM, TPM und weitere Laufwerke sind separat zu behandeln. Es gibt keine automatische Bootreparatur oder Windows-artige Systemwiederherstellungspunkte. Die Dateirettung verwendet eigene Snapshots. Die Prüfsumme schützt vor unbemerkter Beschädigung, liefert aber keinen Herkunftsnachweis.
+Für ausgehängte Zusatzlaufwerke gibt es **Abbild sichern** und **Zurückspielen** direkt in der Desktop-Oberfläche. Das laufende Systemlaufwerk erfordert den USB-Start.
+
+Pro Abbild wird ein ganzes Laufwerk einschließlich Partitionstabelle und EFI-Partition kopiert. Firmware, UEFI-NVRAM, TPM und weitere Laufwerke sind separat zu behandeln. Es gibt keine automatische Bootreparatur. Die lokalen Punkte sind vom Abbild unabhängig. Die Dateirettung verwendet eigene Snapshots. Die Prüfsumme schützt vor unbemerkter Beschädigung, liefert aber keinen Herkunftsnachweis.
 
 ## Offline recovery
 
-Use a trusted Sanctuary ISO and option 4 of `sudo sanctuary system --lang en` to overwrite an unmounted USB stick. Boot it with BIOS or unsigned x86-64 UEFI. Mount a separate ext4 backup partition with 2. Use 4 then 1 to save a raw, unencrypted disk including unused space. Use 4 then 3 to verify or 4 then 2 to overwrite an entire matching disk. Never interrupt a restore. Shut down with 9.
+Open **System and USB → Restore points → Load points** to enable daily and pre-APT snapshots. Restore points cover /usr, /etc and /var/lib/dpkg. A scheduled restore runs on reboot. Secure personal data separately. Use **Recovery USB** to write a trusted ISO to an unmounted USB stick. Boot it with BIOS or unsigned x86-64 UEFI. Follow the arrow-key wizard and use a separate ext4 backup partition. Images include unused space and are unencrypted. Restoring overwrites the entire matching disk. Never interrupt a restore.
 
 ## Vor dem Notfall
 

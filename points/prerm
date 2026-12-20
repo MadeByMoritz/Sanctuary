@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ]; then
+ if [ -e /var/lib/sanctuary-points/pending/order ]; then
+  echo 'Sanctuary: cancel the pending restore before removal.' >&2
+  exit 1
+ fi
+ if [ -d /run/systemd/system ]; then systemctl stop sanctuary-points.timer || true; fi
+fi

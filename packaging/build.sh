@@ -15,8 +15,18 @@ build_deb(){
  install -Dm644 docs/RECOVERY.md "$root/usr/share/doc/$name/RECOVERY.md"
  local recommends=""
  if [[ $name == sanctuary ]]; then
+ install -Dm755 points/points.py "$root/usr/lib/sanctuary/points"
+ install -Dm755 points/hook "$root/usr/share/initramfs-tools/hooks/sanctuary"
+ install -Dm755 points/boot "$root/usr/share/initramfs-tools/scripts/local-bottom/sanctuary"
+ install -Dm644 points/85sanctuary "$root/etc/apt/apt.conf.d/85sanctuary"
+ install -Dm644 -t "$root/usr/lib/systemd/system" points/sanctuary-points.{timer,service}
+ mkdir -p "$root/usr/lib/systemd/system/timers.target.wants"
+ ln -s ../sanctuary-points.timer "$root/usr/lib/systemd/system/timers.target.wants/sanctuary-points.timer"
+ install -Dm755 -t "$root/DEBIAN" points/{postinst,prerm,postrm}
+ echo /etc/apt/apt.conf.d/85sanctuary >"$root/DEBIAN/conffiles"
  install -Dm755 media/build "$root/usr/lib/sanctuary/build"
  install -Dm755 media/init "$root/usr/lib/sanctuary/init"
+ install -Dm755 media/wizard "$root/usr/lib/sanctuary/wizard"
  ln -s ../lib/sanctuary/build "$root/usr/bin/sanctuary-media"
  recommends="Recommends: grub-common, grub-efi-amd64-bin, grub-pc-bin, xorriso, mtools, cpio, xz-utils, kmod, binutils, busybox-static | busybox, zstd"
  fi
@@ -38,11 +48,11 @@ CONTROL
  dpkg-deb --root-owner-group --build "$root" "$out/${name}_${version}_${arch}.deb"
 }
 cargo build --offline --locked --release --target-dir "$target"
-build_deb sanctuary 'libc6 (>= 2.41), libgcc-s1' 'File snapshots, disk images and bootable recovery media'
+build_deb sanctuary 'libc6 (>= 2.41), libgcc-s1, python3 (>= 3.11), diffutils, tar, zstd, initramfs-tools, systemd' 'File snapshots, disk images and bootable recovery media'
 if [[ ${1:-all} == core ]];then exit 0;fi
 cargo build --manifest-path orbit/Cargo.toml --offline --locked --release --target-dir "${ORBIT_TARGET_DIR:-$target}"
 target="${ORBIT_TARGET_DIR:-$target}"
-build_deb sanctuary-orbit "sanctuary (= $version), libc6 (>= 2.41), libgcc-s1, libxkbcommon0" 'Orbit Kit graphical frontend for Sanctuary'
+build_deb sanctuary-orbit "sanctuary (= $version), libc6 (>= 2.41), libgcc-s1, libxkbcommon0, pkexec" 'Orbit Kit graphical frontend for Sanctuary'
 # Build the console separately so that no graphical dependency enters the rescue kit.
 triple=x86_64-unknown-linux-gnu
 args=()

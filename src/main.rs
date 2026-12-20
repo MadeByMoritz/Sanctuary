@@ -1,4 +1,5 @@
 mod console;
+mod exchange;
 mod system;
 use clap::{Parser, Subcommand};
 use sanctuary::{create_backup, create_plan, list_snapshots, restore_selection, verify_snapshot};
@@ -19,6 +20,18 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    #[command(hide = true)]
+    ApplyPending,
+    #[command(hide = true)]
+    Drive {
+        operation: String,
+        #[arg(default_value = "")]
+        identity: String,
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[arg(default_value = "")]
+        confirmation: String,
+    },
     /// Offline whole-disk backup, verification, restore and recovery USB.
     System {
         #[arg(long,value_parser=["de","en"])]
@@ -92,6 +105,30 @@ fn main() -> ExitCode {
     let cmd = Cli::parse()
         .command
         .unwrap_or(Command::Recovery { lang: None });
+    if let Command::ApplyPending = cmd {
+        return match exchange::boot() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if let Command::Drive {
+        operation,
+        identity,
+        path,
+        confirmation,
+    } = cmd
+    {
+        return match system::drive(&operation, &identity, &path, &confirmation) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if let Command::System { lang } = cmd {
         let de = lang
             .unwrap_or_else(|| std::env::var("LANG").unwrap_or_default())
@@ -138,7 +175,10 @@ fn main() -> ExitCode {
 
 fn run(command: Command) -> sanctuary::Result<()> {
     match command {
-        Command::System { .. } | Command::Recovery { .. } => unreachable!(),
+        Command::ApplyPending
+        | Command::Drive { .. }
+        | Command::System { .. }
+        | Command::Recovery { .. } => unreachable!(),
         Command::Contents {
             repository,
             snapshot,

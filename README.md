@@ -7,13 +7,16 @@
 
 # Sanctuary
 
-Im Startmenü heißt Sanctuary **Recovery**. Version 1.1 sichert komplette Laufwerke offline und erstellt bootfähige USB-Medien. Sanctuary sichert außerdem lokale Dateien und stellt sie in einem neuen Ordner wieder her. In [PinkStarOS](https://github.com/MadeByMoritz/PinkStarOS) bedienst du Sanctuary über Orbit Kit. Wenn der Desktop ausfällt, kannst du dieselben Sicherungen direkt an der Linux-Konsole durchsuchen, prüfen und wiederherstellen.
+Im Startmenü heißt Sanctuary **Recovery**. Version 1.2 erstellt automatische Wiederherstellungspunkte, sichert komplette Laufwerke offline und erstellt bootfähige USB-Medien. Sanctuary sichert außerdem lokale Dateien und stellt sie in einem neuen Ordner wieder her. In [PinkStarOS](https://github.com/MadeByMoritz/PinkStarOS) bedienst du Sanctuary über Orbit Kit. Wenn der Desktop ausfällt, kannst du dieselben Sicherungen direkt an der Linux-Konsole durchsuchen, prüfen und wiederherstellen.
 
 [Anleitung für den Notfall](docs/RECOVERY.md) · [Tests und Grenzen](docs/VALIDATION.md)
 
 ## System und USB
 
-Unter **System und USB** kannst du ein Rettungs-ISO erzeugen. Das Systemmenü in Komet schreibt es auf einen USB-Stick. Vom Stick aus kannst du ein vollständiges Laufwerk auf einem zweiten Medium sichern und zurückspielen. [Schritt für Schritt](docs/RECOVERY.md)
+**Wiederherstellungspunkte → Punkte laden** öffnet die Einstellungen für tägliche und automatische Sicherungen vor APT-Änderungen. Die vier neuesten Punkte enthalten Programme, Systemkonfiguration und dpkg-Status. Das Zurücksetzen erfolgt beim Neustart. Die Automatik ist zunächst aus.
+
+
+Unter **System und USB** kannst du ein Rettungs-ISO erzeugen. Wähle die ISO und ein ausgehängtes USB-Laufwerk in der Oberfläche aus. Prüfe Modell und Größe und bestätige den Schreibvorgang über den grafischen Admin-Dialog. Vom Stick aus kannst du ein vollständiges Laufwerk auf einem zweiten Medium sichern und zurückspielen. [Schritt für Schritt](docs/RECOVERY.md)
 
 ## Wenn der Desktop nicht startet
 
@@ -39,7 +42,7 @@ Kopiere die lokal gebauten Dateien aus `dist` und SHA256SUMS in einen eigenen Or
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS &&
-sudo apt install "$PWD/sanctuary_1.1.0_amd64.deb" "$PWD/sanctuary-orbit_1.1.0_amd64.deb"
+sudo apt install "$PWD/sanctuary_1.2.0_amd64.deb" "$PWD/sanctuary-orbit_1.2.0_amd64.deb"
 ```
 
 Für ein reines Konsolensystem genügt das erste Paket. Starte die grafische Anwendung im Menü über **Recovery** oder mit `sanctuary-orbit`. Die Ordnerauswahl nutzt das Desktop-Portal. Pfade lassen sich auch direkt eintippen.

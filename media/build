@@ -20,6 +20,7 @@ root="$tmp/root"
 iso="$tmp/iso"
 mkdir -p "$root"/{dev,sys,proc,backup,tmp,bin,modules} "$iso/boot/grub"
 install -m755 "$here/init" "$root/init"
+install -m755 "$here/wizard" "$root/wizard"
 for pair in "$bb:busybox" "$core:sanctuary";do
  bin=${pair%:*}
  install -m755 "$bin" "$root/bin/${pair##*:}"
@@ -52,7 +53,7 @@ serial --unit=0 --speed=115200
 terminal_input console serial
 terminal_output console serial
 set timeout=6
-search --no-floppy --file --set=root /boot/sanctuary-11
+search --no-floppy --file --set=root /boot/sanctuary-12
 menuentry 'Sanctuary Recovery - Deutsch' {
  linux /boot/linux quiet loglevel=3 console=tty0
  initrd /boot/initrd
@@ -66,7 +67,7 @@ menuentry 'Sanctuary Recovery - Serial 115200' --hotkey=s {
  initrd /boot/initrd
 }
 GRUB
-touch "$iso/boot/sanctuary-11"
+touch "$iso/boot/sanctuary-12"
 for fmt in i386-pc x86_64-efi;do
  if [[ $fmt = i386-pc ]];then dir=$pc;extra=biosdisk;else dir=$efi;extra="";fi
  grub-mkstandalone -d "$dir" -O "$fmt" --fonts='' --locales='' --themes='' --modules="$extra iso9660 part_gpt part_msdos" --install-modules="$extra normal linux iso9660 part_gpt part_msdos search search_fs_file serial terminal sleep echo reboot halt all_video" -o "$tmp/$fmt" "boot/grub/grub.cfg=$tmp/grub.cfg"
@@ -76,7 +77,7 @@ truncate -s 8M "$tmp/esp.img"
 mformat -i "$tmp/esp.img" ::
 mmd -i "$tmp/esp.img" ::EFI ::EFI/BOOT
 mcopy -i "$tmp/esp.img" "$tmp/x86_64-efi" ::EFI/BOOT/BOOTX64.EFI
-xorriso -as mkisofs -quiet -V SANCTUARY_11 -R -o "$tmp/output.iso" \
+xorriso -as mkisofs -quiet -V SANCTUARY_12 -R -o "$tmp/output.iso" \
  --grub2-mbr "$pc/boot_hybrid.img" -partition_offset 16 \
  -b boot/grub/bios.img -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
  -append_partition 2 0xef "$tmp/esp.img" -appended_part_as_gpt \
