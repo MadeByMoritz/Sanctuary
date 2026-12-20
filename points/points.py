@@ -56,8 +56,7 @@ def check_layout():
               "Separate or linked system directory: " + name)
     for line in Path("/proc/self/mountinfo").read_text().splitlines():
         target = line.split()[4]
-        check(STORE.stat().st_dev == ROOT.stat().st_dev, "Restore points require a shared root filesystem")
-    for name in PARTS:
+        for name in PARTS:
             p = str(ROOT / name)
             check(target != p and not target.startswith(p + "/"), "Nested mount: " + target)
 

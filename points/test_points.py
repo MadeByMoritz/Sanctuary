@@ -24,6 +24,12 @@ class Points(unittest.TestCase):
         sync.start()
         self.addCleanup(sync.stop)
 
+    def test_nested_mount_before_last_entry(self):
+        mounts = f"1 0 0:1 / {self.root}/usr/local rw\n2 0 0:2 / /tmp rw"
+        with patch.object(Path, "read_text", return_value=mounts):
+            with self.assertRaisesRegex(RuntimeError, "Nested mount"):
+                p.check_layout()
+
     def test_roundtrip(self):
         (self.root / "usr/bin/link").symlink_to("sh")
         p.create("manual")
