@@ -122,7 +122,10 @@ impl Form {
                 Ok(o) => format!(
                     "{} {}",
                     tr("Vorgang fehlgeschlagen"),
-                    String::from_utf8_lossy(&o.stderr)
+                    sanctuary::messages::detail(
+                        String::from_utf8_lossy(&o.stderr).trim(),
+                        orbit_i18n::language() == Language::German
+                    )
                 ),
                 Err(e) => e.to_string(),
             }));
@@ -436,6 +439,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     orbit_i18n::add_catalog(include_str!("../i18n/en.toml"));
     orbit_settings::language::apply(&store);
     let mut ui = Ui::default();
+    let follow_language = !std::env::args().any(|a| a == "--lang");
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str(){
@@ -463,6 +467,26 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 state.draw(app);
             }
         })?;
+        if follow_language {
+            let state = ui.clone();
+            if let Ok(watch) = store.watch() {
+                rt.add_fd(watch, move |rt, watch| {
+                    if watch.dispatch().iter().any(|c| c.file == "desktop.toml")
+                        && orbit_settings::language::apply(&store)
+                    {
+                        let mut ui = state.borrow_mut();
+                        ui.message.clear();
+                        ui.token = None;
+                        let page = ui.form.panel.page;
+                        ui.form.panel = Panel::default();
+                        ui.form.panel.page = page;
+                        if let Some(app) = rt.ui(w) {
+                            ui.draw(app);
+                        }
+                    }
+                })?;
+            }
+        }
         let close = ui.clone();
         rt.on_close(w, move |rt| {
             if !close.borrow().busy {

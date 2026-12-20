@@ -1,4 +1,8 @@
-# Sanctuary 1.2.0 · Stand der Prüfung
+# Sanctuary 1.2.1 · Stand der Prüfung
+
+Für 1.2.1 wurden die Rust-Tests beider Projekte und die vier Python-Tests der Wiederherstellungspunkte ausgeführt. Die aktualisierte ISO startete unter QEMU mit BIOS und UEFI jeweils bis zur seriellen Recovery-Konsole. Die ausführlichen Laufwerks- und Wiederherstellungstests unten beschreiben den bisherigen Stand von 1.2.0.
+
+## Sanctuary 1.2.0
 
 Grundlage ist [Copilots PR 2](https://github.com/MadeByMoritz/Sanctuary/pull/2). Die Version erweitert das Snapshot-Format 1 um eine zusätzliche Datei `manifest.sha256`. Ältere Sicherungen ohne diese Datei bleiben lesbar. Fehlende Prüfsummen sind deshalb kein Beweis für einen unversehrten Snapshot. Nur vertrauenswürdige Sicherungsordner öffnen.
 

@@ -1,11 +1,12 @@
 [package]
 name = "sanctuary"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2024"
 rust-version = "1.85"
 description = "Local-first backup and recovery tools"
 
 [dependencies]
+toml = {version = "1.2.3", default-features = false, features = ["parse", "serde", "std"]}
 clap = { version = "4.6", features = ["derive"] }
 hex = "0.4"
 libc = "0.2"

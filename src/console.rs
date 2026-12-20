@@ -17,7 +17,7 @@ pub(crate) fn ask(text: &str) -> io::Result<String> {
 pub fn wizard(de: bool) -> Result<(), Box<dyn std::error::Error>> {
     let l = |g, e| if de { g } else { e };
     println!(
-        "Sanctuary 1.1.0 · {}",
+        concat!("Sanctuary ", env!("CARGO_PKG_VERSION"), " · {}"),
         l(
             "Dateisicherung und Wiederherstellung",
             "File backup and recovery"

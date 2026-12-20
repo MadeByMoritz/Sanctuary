@@ -36,10 +36,13 @@ fn execute(program: &str, args: &[&str], admin: bool) -> std::result::Result<Str
         Err(format!(
             "{} · {}",
             tr("Vorgang fehlgeschlagen"),
-            String::from_utf8_lossy(&out.stderr)
-                .lines()
-                .last()
-                .unwrap_or(tr("Freigabe abgebrochen"))
+            sanctuary::messages::detail(
+                String::from_utf8_lossy(&out.stderr)
+                    .lines()
+                    .last()
+                    .unwrap_or(tr("Freigabe abgebrochen")),
+                orbit_i18n::language() == Language::German
+            )
         ))
     }
 }

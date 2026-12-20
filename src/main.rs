@@ -1,17 +1,22 @@
 mod console;
 mod exchange;
+mod locale;
 mod system;
 use clap::{Parser, Subcommand};
 use sanctuary::{create_backup, create_plan, list_snapshots, restore_selection, verify_snapshot};
 use std::{path::PathBuf, process::ExitCode};
 use uuid::Uuid;
 
+fn localized(de: &'static str, en: &'static str) -> &'static str {
+    if locale::german() { de } else { en }
+}
+
 #[derive(Debug, Parser)]
 #[command(
     name = "sanctuary",
     version,
-    about = "Local-first file backup and recovery",
-    long_about = "Create, inspect, verify, and restore local file snapshots. Run without arguments for the offline assistant. Backup data is not encrypted."
+    about = localized("Lokale Dateisicherung und Wiederherstellung","Local-first file backup and recovery"),
+    long_about = localized("Lokale Sicherungen erstellen, einsehen, prüfen und wiederherstellen. Ohne Argumente startet der Offline-Assistent. Sicherungsdaten sind unverschlüsselt.","Create, inspect, verify, and restore local file snapshots. Run without arguments for the offline assistant. Backup data is not encrypted.")
 )]
 struct Cli {
     #[command(subcommand)]
@@ -32,24 +37,24 @@ enum Command {
         #[arg(default_value = "")]
         confirmation: String,
     },
-    /// Offline whole-disk backup, verification, restore and recovery USB.
+    #[command(about = localized("Laufwerke offline sichern, prüfen und wiederherstellen oder einen Rettungsstick erstellen.","Offline whole-disk backup, verification, restore and recovery USB."))]
     System {
         #[arg(long,value_parser=["de","en"])]
         lang: Option<String>,
     },
-    /// Interactive recovery with no desktop or network required.
+    #[command(about = localized("Interaktive Wiederherstellung ohne Desktop oder Netzwerk.","Interactive recovery with no desktop or network required."))]
     Recovery {
         #[arg(long,value_parser=["de","en"])]
         lang: Option<String>,
     },
-    /// List file and directory names in a snapshot.
+    #[command(about = localized("Dateien und Ordner einer Sicherung auflisten.","List file and directory names in a snapshot."))]
     Contents {
         #[arg(long)]
         repository: PathBuf,
         #[arg(long)]
         snapshot: Uuid,
     },
-    /// Preview a backup and print its confirmation hash.
+    #[command(about = localized("Sicherung planen und Bestätigungshash anzeigen.","Preview a backup and print its confirmation hash."))]
     Plan {
         #[arg(long)]
         source: PathBuf,
@@ -58,7 +63,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Create a snapshot after confirming the current plan hash.
+    #[command(about = localized("Sicherung nach Bestätigung des Plan-Hashs erstellen.","Create a snapshot after confirming the current plan hash."))]
     Backup {
         #[arg(long)]
         source: PathBuf,
@@ -67,14 +72,14 @@ enum Command {
         #[arg(long)]
         confirm: String,
     },
-    /// List snapshots in a repository.
+    #[command(about = localized("Sicherungen im Sicherungsordner auflisten.","List snapshots in a repository."))]
     Snapshots {
         #[arg(long)]
         repository: PathBuf,
         #[arg(long)]
         json: bool,
     },
-    /// Verify every object referenced by a snapshot.
+    #[command(about = localized("Alle Objekte einer Sicherung prüfen.","Verify every object referenced by a snapshot."))]
     Verify {
         #[arg(long)]
         repository: PathBuf,
@@ -83,7 +88,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Restore a verified snapshot to a new directory.
+    #[command(about = localized("Geprüfte Sicherung in einen neuen Ordner wiederherstellen.","Restore a verified snapshot to a new directory."))]
     Restore {
         #[arg(long)]
         repository: PathBuf,
@@ -91,7 +96,7 @@ enum Command {
         snapshot: Uuid,
         #[arg(long)]
         destination: PathBuf,
-        /// Only recover this relative file or folder (including parent directories).
+        #[arg(help = localized("Nur diesen relativen Pfad samt übergeordneten Ordnern wiederherstellen.","Only recover this relative file or folder (including parent directories)."))]
         #[arg(long)]
         path: Option<PathBuf>,
         #[arg(long)]
@@ -101,10 +106,55 @@ enum Command {
     },
 }
 
+// Translate only clap-generated help, never arguments or filenames.
+fn german_help(help: &str) -> String {
+    let mut result = help.to_owned();
+    for (en, de) in [
+        ("Usage:", "Aufruf:"),
+        ("Commands:", "Befehle:"),
+        ("Options:", "Optionen:"),
+        ("Arguments:", "Argumente:"),
+        ("[COMMAND]", "[BEFEHL]"),
+        ("[OPTIONS]", "[OPTIONEN]"),
+        (
+            "Print this message or the help of the given subcommand(s)",
+            "Diese Hilfe oder die Hilfe zu einem Befehl anzeigen",
+        ),
+        (
+            "Print help (see a summary with '-h')",
+            "Hilfe anzeigen (Kurzfassung mit '-h')",
+        ),
+        (
+            "Print help (see more with '--help')",
+            "Hilfe anzeigen (Details mit '--help')",
+        ),
+        ("Print help", "Hilfe anzeigen"),
+        ("Print version", "Version anzeigen"),
+        ("possible values:", "mögliche Werte:"),
+        ("default:", "Standard:"),
+        ("<SOURCE>", "<QUELLE>"),
+        ("<REPOSITORY>", "<SICHERUNGSORDNER>"),
+        ("<DESTINATION>", "<ZIEL>"),
+        ("<PATH>", "<PFAD>"),
+        ("<CONFIRM>", "<BESTÄTIGUNG>"),
+        ("<SNAPSHOT>", "<SICHERUNG>"),
+        ("<LANG>", "<SPRACHE>"),
+    ] {
+        result = result.replace(en, de);
+    }
+    result
+}
+
 fn main() -> ExitCode {
-    let cmd = Cli::parse()
-        .command
-        .unwrap_or(Command::Recovery { lang: None });
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(e) if locale::german() && e.kind() == clap::error::ErrorKind::DisplayHelp => {
+            print!("{}", german_help(&e.to_string()));
+            return ExitCode::SUCCESS;
+        }
+        Err(e) => e.exit(),
+    };
+    let cmd = cli.command.unwrap_or(Command::Recovery { lang: None });
     if let Command::ApplyPending = cmd {
         return match exchange::boot() {
             Ok(()) => ExitCode::SUCCESS,
@@ -130,25 +180,20 @@ fn main() -> ExitCode {
         };
     }
     if let Command::System { lang } = cmd {
-        let de = lang
-            .unwrap_or_else(|| std::env::var("LANG").unwrap_or_default())
-            .starts_with("de");
+        let de = lang.as_deref().map_or_else(locale::german, |v| v == "de");
         return match system::menu(de) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
-                eprintln!("Sanctuary: {e}");
+                eprintln!(
+                    "Sanctuary: {}",
+                    sanctuary::messages::detail(&e.to_string(), de)
+                );
                 ExitCode::FAILURE
             }
         };
     }
     if let Command::Recovery { lang } = cmd {
-        let de = lang
-            .or_else(|| {
-                ["LC_ALL", "LC_MESSAGES", "LANG"]
-                    .into_iter()
-                    .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
-            })
-            .is_some_and(|s| s.starts_with("de"));
+        let de = lang.as_deref().map_or_else(locale::german, |v| v == "de");
         return match console::wizard(de) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
@@ -167,12 +212,24 @@ fn main() -> ExitCode {
     match run(cmd) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("sanctuary: {error}");
+            eprintln!(
+                "Sanctuary: {}",
+                if locale::german() {
+                    console::explain(&error)
+                } else {
+                    error.to_string()
+                }
+            );
             ExitCode::FAILURE
         }
     }
 }
 
+macro_rules! line {
+ ($de:literal,$en:literal $(,$arg:expr)* $(,)?)=>{
+ if locale::german(){println!($de $(,$arg)*)}else{println!($en $(,$arg)*)}
+ };
+}
 fn run(command: Command) -> sanctuary::Result<()> {
     match command {
         Command::ApplyPending
@@ -200,11 +257,15 @@ fn run(command: Command) -> sanctuary::Result<()> {
                         .map_err(|_| sanctuary::SanctuaryError::Serialization)?
                 );
             } else {
-                println!("Plan hash: {}", plan.plan_hash);
-                println!("Entries: {}", plan.plan.entries.len());
+                line!("Plan-Prüfsumme: {}", "Plan hash: {}", plan.plan_hash);
+                line!("Einträge: {}", "Entries: {}", plan.plan.entries.len());
                 println!("Bytes: {}", plan.plan.total_bytes);
-                println!("Source: {}", plan.plan.source);
-                println!("Repository: {}", plan.plan.repository);
+                line!("Quelle: {}", "Source: {}", plan.plan.source);
+                line!(
+                    "Sicherungsordner: {}",
+                    "Repository: {}",
+                    plan.plan.repository
+                );
             }
         }
         Command::Backup {
@@ -224,12 +285,15 @@ fn run(command: Command) -> sanctuary::Result<()> {
                         .map_err(|_| sanctuary::SanctuaryError::Serialization)?
                 );
             } else if snapshots.is_empty() {
-                println!("No snapshots.");
+                line!("Keine Sicherungen.", "No snapshots.");
             } else {
                 for snapshot in snapshots {
-                    println!(
+                    line!(
+                        "{}  {} Einträge  {} Bytes",
                         "{}  {} entries  {} bytes",
-                        snapshot.snapshot_id, snapshot.entries, snapshot.total_bytes
+                        snapshot.snapshot_id,
+                        snapshot.entries,
+                        snapshot.total_bytes
                     );
                 }
             }
@@ -247,9 +311,12 @@ fn run(command: Command) -> sanctuary::Result<()> {
                         .map_err(|_| sanctuary::SanctuaryError::Serialization)?
                 );
             } else {
-                println!(
+                line!(
+                    "Geprüft {}: {} Einträge, {} Bytes",
                     "Verified {}: {} entries, {} bytes",
-                    summary.snapshot_id, summary.entries, summary.total_bytes
+                    summary.snapshot_id,
+                    summary.entries,
+                    summary.total_bytes
                 );
             }
         }
@@ -275,12 +342,16 @@ fn run(command: Command) -> sanctuary::Result<()> {
                         .map_err(|_| sanctuary::SanctuaryError::Serialization)?
                 );
             } else if dry_run {
-                println!(
+                line!(
+                    "Wiederherstellung geprüft für {} ({} Einträge, {} Bytes).",
                     "Restore preflight passed for {} ({} entries, {} bytes).",
-                    summary.snapshot_id, summary.entries, summary.total_bytes
+                    summary.snapshot_id,
+                    summary.entries,
+                    summary.total_bytes
                 );
             } else {
-                println!(
+                line!(
+                    "{} in {} wiederhergestellt.",
                     "Restored {} to {}.",
                     summary.snapshot_id,
                     destination.display()
