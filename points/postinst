@@ -3,4 +3,10 @@ set -e
 if [ "$1" = configure ]; then
  if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
  update-initramfs -u -k all
+ # Start menu entry (best effort: a missing BusyBox or a full /boot only
+ # leaves the entry out).
+ /etc/kernel/postinst.d/sanctuary || true
+ if command -v update-grub >/dev/null && [ -e /boot/grub/grub.cfg ]; then
+  update-grub || echo 'Sanctuary: update-grub failed; run it later for the start menu entry.' >&2
+ fi
 fi

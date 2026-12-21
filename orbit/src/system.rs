@@ -266,7 +266,7 @@ impl Ui {
                         body,
                         6,
                         tr("Startfähige Sanctuary-ISO"),
-                        "Sanctuary-1.2.iso",
+                        "Sanctuary-1.3.iso",
                     );
                     app.add_child(body,Label::paragraph(tr("BIOS und UEFI ohne Secure Boot. Alle Daten auf dem USB-Ziel gehen verloren.")));
                 }

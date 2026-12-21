@@ -4,15 +4,38 @@ set -euo pipefail
 umask 077
 export PATH="$PATH:/usr/sbin:/sbin"
 here=$(dirname "$(readlink -f "$0")")
-out=${1:?Usage: sanctuary-media OUTPUT.iso [kernel-version]}
-k=${2:-$(uname -r)}
-[[ $k =~ ^[0-9][a-zA-Z0-9.+_-]*$ && $out == *.iso && ! -e $out && ! -L $out ]] || { echo 'Choose a new .iso file and a valid kernel version' >&2;exit 1; }
+usage='Usage: sanctuary-media OUTPUT.iso [kernel-version]
+       sanctuary-media --boot [kernel-version]   (start menu entry in /boot/sanctuary)
+       sanctuary-media --remove-boot'
+boot=${SANCTUARY_BOOT_DIR:-/boot/sanctuary}
+case ${1:-} in
+--remove-boot)
+ [[ -d $boot ]] && rm -rf -- "$boot"
+ exit 0;;
+--boot)
+ mode=boot
+ k=${2:-$(uname -r)}
+ out=$boot
+ [[ $k =~ ^[0-9][a-zA-Z0-9.+_-]*$ ]] || { echo 'Choose a valid kernel version' >&2;exit 1; }
+ [[ ! -e $out || -d $out && ! -L $out ]] || { echo "$out is not a directory" >&2;exit 1; };;
+''|-h|--help) echo "$usage" >&2;exit 1;;
+*)
+ mode=iso
+ out=$1
+ k=${2:-$(uname -r)}
+ [[ $k =~ ^[0-9][a-zA-Z0-9.+_-]*$ && $out == *.iso && ! -e $out && ! -L $out ]] || { echo 'Choose a new .iso file and a valid kernel version' >&2;exit 1; };;
+esac
 core=${SANCTUARY_BIN:-/usr/bin/sanctuary}
 bb=${BUSYBOX:-/usr/bin/busybox}
 pc=${GRUB_PC:-/usr/lib/grub/i386-pc}
 efi=/usr/lib/grub/x86_64-efi
-for tool in readelf grub-mkstandalone xorriso mcopy mmd mformat modprobe cpio gzip xz; do command -v "$tool" >/dev/null || { echo "Missing $tool" >&2;exit 1; };done
-[[ -r /boot/vmlinuz-$k && -d /lib/modules/$k && -r $pc/cdboot.img && -r $efi/linux.mod ]] || { echo 'Missing kernel, modules or GRUB platform files' >&2;exit 1; }
+kernel=${SANCTUARY_KERNEL:-/boot/vmlinuz-$k}
+modules=/lib/modules/$k
+tools="readelf modprobe cpio gzip xz"
+[[ $mode == boot ]] || tools="$tools grub-mkstandalone xorriso mcopy mmd mformat"
+for tool in $tools; do command -v "$tool" >/dev/null || { echo "Missing $tool" >&2;exit 1; };done
+[[ -r $kernel && -d $modules && -x $bb && -x $core ]] || { echo 'Missing kernel, modules, BusyBox or sanctuary' >&2;exit 1; }
+[[ $mode == boot || -r $pc/cdboot.img && -r $efi/linux.mod ]] || { echo 'Missing GRUB platform files' >&2;exit 1; }
 tmp=$(mktemp -d -- "$(dirname "$out")/.sanctuary-build.XXXXXXXX")
 tmp=$(realpath "$tmp")
 trap 'rm -rf -- "$tmp"' EXIT
@@ -33,7 +56,9 @@ for pair in "$bb:busybox" "$core:sanctuary";do
 done
 declare -A seen=()
 n=0
-for mod in virtio_pci virtio_blk virtio_scsi sd_mod sr_mod ahci ata_piix nvme vmd xhci_pci ehci_pci ohci_pci uhci_hcd usb_storage uas usbhid hid_generic i8042 atkbd hid_multitouch i2c_hid_acpi sdhci_pci mmc_block ext4 nls_cp437 nls_iso8859_1 nls_utf8 exfat vfat ntfs3;do
+# bochs: QEMU and VirtualBox graphics. GRUB's own bochs driver may leave the
+# screen on its second page, where the firmware framebuffer never draws.
+for mod in virtio_pci virtio_blk virtio_scsi sd_mod sr_mod ahci ata_piix nvme vmd xhci_pci ehci_pci ohci_pci uhci_hcd usb_storage uas usbhid hid_generic i8042 atkbd hid_multitouch i2c_hid_acpi sdhci_pci mmc_block ext4 nls_cp437 nls_iso8859_1 nls_utf8 exfat vfat ntfs3 bochs;do
  if ! modprobe --show-depends --ignore-install --set-version "$k" "$mod" >"$tmp/deps" 2>/dev/null;then
  case "$mod" in sd_mod|usb_storage|xhci_pci|ext4|usbhid|nvme|ahci) echo "Missing driver $mod" >&2;exit 1;;esac
  continue
@@ -47,7 +72,21 @@ for mod in virtio_pci virtio_blk virtio_scsi sd_mod sr_mod ahci ata_piix nvme vm
  done < "$tmp/deps"
 done
 (cd "$root";find . -print0 | cpio --null -o -H newc --owner=0:0 --quiet |gzip -1 >"$iso/boot/initrd")
-cp "/boot/vmlinuz-$k" "$iso/boot/linux"
+cp -- "$kernel" "$iso/boot/linux"
+if [[ $mode == boot ]];then
+ # Start menu entry: kernel and initrd next to the system's own, picked up
+ # by /etc/grub.d/15_sanctuary. Swapped in whole, so a failed build keeps
+ # the previous entry working.
+ printf '%s\n' "$k" >"$iso/boot/kernel-version"
+ chmod 644 "$iso/boot/linux" "$iso/boot/initrd" "$iso/boot/kernel-version"
+ rm -rf -- "$iso/boot/grub"
+ chmod 755 "$iso/boot"
+ if [[ -d $out ]];then mv -- "$out" "$tmp/old";fi
+ mv -- "$iso/boot" "$out"
+ sync -f "$out" 2>/dev/null || sync
+ echo "Sanctuary Recovery: $out (Linux $k)"
+ exit 0
+fi
 cat >"$tmp/grub.cfg" <<'GRUB'
 serial --unit=0 --speed=115200
 terminal_input console serial

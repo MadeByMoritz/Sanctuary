@@ -23,7 +23,10 @@ build_deb(){
  mkdir -p "$root/usr/lib/systemd/system/timers.target.wants"
  ln -s ../sanctuary-points.timer "$root/usr/lib/systemd/system/timers.target.wants/sanctuary-points.timer"
  install -Dm755 -t "$root/DEBIAN" points/{postinst,prerm,postrm}
- echo /etc/apt/apt.conf.d/85sanctuary >"$root/DEBIAN/conffiles"
+ install -Dm755 grub/15_sanctuary "$root/etc/grub.d/15_sanctuary"
+ install -Dm755 grub/kernel-hook "$root/etc/kernel/postinst.d/sanctuary"
+ install -Dm755 grub/kernel-hook "$root/etc/kernel/postrm.d/sanctuary"
+ printf '%s\n' /etc/apt/apt.conf.d/85sanctuary /etc/grub.d/15_sanctuary /etc/kernel/postinst.d/sanctuary /etc/kernel/postrm.d/sanctuary >"$root/DEBIAN/conffiles"
  install -Dm755 media/build "$root/usr/lib/sanctuary/build"
  install -Dm755 media/init "$root/usr/lib/sanctuary/init"
  install -Dm755 media/wizard "$root/usr/lib/sanctuary/wizard"

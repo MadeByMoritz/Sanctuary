@@ -7,7 +7,7 @@
 
 # Sanctuary
 
-Im Startmenü heißt Sanctuary **Recovery**. Version 1.2 erstellt automatische Wiederherstellungspunkte, sichert komplette Laufwerke offline und erstellt bootfähige USB-Medien. Sanctuary sichert außerdem lokale Dateien und stellt sie in einem neuen Ordner wieder her. In [PinkStarOS](https://github.com/MadeByMoritz/PinkStarOS) bedienst du Sanctuary über Orbit Kit. Wenn der Desktop ausfällt, kannst du dieselben Sicherungen direkt an der Linux-Konsole durchsuchen, prüfen und wiederherstellen.
+Im Startmenü heißt Sanctuary **Recovery**. Sanctuary erstellt automatische Wiederherstellungspunkte, sichert komplette Laufwerke offline und erstellt bootfähige USB-Medien. Seit 1.3 startet die Offline-Recovery auch direkt aus dem GRUB-Startmenü: Dort steht der Eintrag **Sanctuary Recovery**, ganz ohne USB-Stick. Sanctuary sichert außerdem lokale Dateien und stellt sie in einem neuen Ordner wieder her. In [PinkStarOS](https://github.com/MadeByMoritz/PinkStarOS) bedienst du Sanctuary über Orbit Kit. Wenn der Desktop ausfällt, kannst du dieselben Sicherungen direkt an der Linux-Konsole durchsuchen, prüfen und wiederherstellen.
 
 [Anleitung für den Notfall](docs/RECOVERY.md) · [Tests und Grenzen](docs/VALIDATION.md)
 
@@ -42,7 +42,7 @@ Kopiere die lokal gebauten Dateien aus `dist` und SHA256SUMS in einen eigenen Or
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS &&
-sudo apt install "$PWD/sanctuary_1.2.1_amd64.deb" "$PWD/sanctuary-orbit_1.2.1_amd64.deb"
+sudo apt install "$PWD/sanctuary_1.3.0_amd64.deb" "$PWD/sanctuary-orbit_1.3.0_amd64.deb"
 ```
 
 Für ein reines Konsolensystem genügt das erste Paket. Starte die grafische Anwendung im Menü über **Recovery** oder mit `sanctuary-orbit`. Die Ordnerauswahl nutzt das Desktop-Portal. Pfade lassen sich auch direkt eintippen.

@@ -7,7 +7,7 @@ mount -t devtmpfs devtmpfs /dev
 exec </dev/console >/dev/console 2>&1
 mkdir -p /run
 touch /run/sanctuary-live
-echo "Sanctuary 1.2 | Offline Recovery"
+echo "Sanctuary 1.3 | Offline Recovery"
 for f in /modules/*.ko;do insmod "$f" 2>/dev/null || echo "Driver unavailable: ${f##*/}";done
 sleep 3
 lang=de

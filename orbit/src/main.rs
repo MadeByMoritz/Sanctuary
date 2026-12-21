@@ -106,12 +106,12 @@ impl Form {
                 return Ok(Work::Info(tr("Ordner wählen").into()));
             }
             let out = std::process::Command::new("/usr/bin/sanctuary-media")
-                .arg(dir.join("Sanctuary-1.2.iso"))
+                .arg(dir.join("Sanctuary-1.3.iso"))
                 .output();
             return Ok(Work::Info(match out {
                 Ok(o) if o.status.success() => {
                     return Ok(Work::UpdatedIso(
-                        dir.join("Sanctuary-1.2.iso").display().to_string(),
+                        dir.join("Sanctuary-1.3.iso").display().to_string(),
                         format!(
                             "{} {}",
                             tr("ISO erstellt"),

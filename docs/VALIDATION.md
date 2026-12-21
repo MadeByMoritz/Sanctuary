@@ -1,4 +1,16 @@
-# Sanctuary 1.2.1 · Stand der Prüfung
+# Sanctuary 1.3.0 · Stand der Prüfung
+
+Neu in 1.3.0 ist der Eintrag **Sanctuary Recovery** im GRUB-Startmenü.
+
+- `sh tests/grub_entry.sh` prüft den Menüeintrag mit nachgebildeten GRUB-Hilfsfunktionen: kein Eintrag ohne `/boot/sanctuary`, GRUB-Klassen `sanctuary` und `recovery`, deutsche und englische Variante, Abschalten über `GRUB_DISABLE_SANCTUARY` (auch aus `/etc/default/grub`, die letzte Angabe gilt), Klammern und Anführungszeichen.
+- In einem echten Debian 13 (offizielles Cloud-Image, Kernel 6.12, UEFI) unter QEMU wurde das Paket installiert. Danach lagen Kernel und Recovery-Umgebung in `/boot/sanctuary`, und `update-grub` erzeugte den Eintrag. Mit `grub-reboot sanctuary-recovery` startete der Rechner in den Sanctuary-Assistenten. Der Test ist `tests/vm_test.py` im [Sputnik-Bootmanager](https://github.com/MadeByMoritz/Sputnik-Bootmanager), dort zeigt GRUB den Eintrag mit eigenem Icon.
+- Die Recovery-Umgebung lädt jetzt auch den Grafiktreiber `bochs` (QEMU, VirtualBox). Ohne ihn blieb in diesen VMs das letzte GRUB-Bild stehen: GRUBs eigener Bochs-Treiber zeigt zuletzt die zweite Bildseite an, die Konsole des Kernels schreibt aber in die erste. Auf echter Hardware nutzt GRUB die Firmware-Grafik, dort tritt das nicht auf.
+- Das ISO 1.3.0 wurde im selben Debian 13 gebaut (`sanctuary-media`). Unter QEMU startete es mit BIOS und mit UEFI über den Eintrag „Serial“ bis zur Recovery-Konsole, mit UEFI über den deutschen Standardeintrag bis zum Assistenten am Bildschirm.
+- Rust-Tests, Clippy, Rustfmt und die Python-Tests der Wiederherstellungspunkte liefen wie in 1.2.1.
+
+Nicht getestet: Secure Boot mit dem Eintrag im Startmenü, echte Hardware, ein Zurückspielen des Systemlaufwerks über den Startmenü-Eintrag.
+
+## Sanctuary 1.2.1
 
 Für 1.2.1 wurden die Rust-Tests beider Projekte und die vier Python-Tests der Wiederherstellungspunkte ausgeführt. Die aktualisierte ISO startete unter QEMU mit BIOS und UEFI jeweils bis zur seriellen Recovery-Konsole. Die ausführlichen Laufwerks- und Wiederherstellungstests unten beschreiben den bisherigen Stand von 1.2.0.
 

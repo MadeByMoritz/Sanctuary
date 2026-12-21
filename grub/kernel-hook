@@ -1,0 +1,42 @@
+#!/bin/sh
+# Keeps the Sanctuary Recovery start menu entry (/boot/sanctuary) on the
+# newest installed kernel. Installed as /etc/kernel/postinst.d/sanctuary and
+# /etc/kernel/postrm.d/sanctuary; runs before zz-update-grub. Never fails a
+# kernel installation: problems are reported and the old entry stays.
+set -u
+build=/usr/lib/sanctuary/build
+dir=${SANCTUARY_BOOT_DIR:-/boot/sanctuary}
+[ -x "$build" ] || exit 0
+
+disabled() { # the last setting wins, as in grub-mkconfig
+	d=""
+	for f in /etc/default/grub /etc/default/grub.d/*.cfg; do
+		[ -r "$f" ] || continue
+		v=$(sed -n 's/^[[:space:]]*GRUB_DISABLE_SANCTUARY=["'\'']\{0,1\}\([a-z]*\).*/\1/p' "$f" | tail -n 1)
+		[ -n "$v" ] && d=$v
+	done
+	[ "$d" = true ]
+}
+if disabled; then
+	"$build" --remove-boot
+	exit 0
+fi
+
+newest=""
+for img in /boot/vmlinuz-*; do
+	[ -e "$img" ] || continue
+	v=${img#/boot/vmlinuz-}
+	[ -d "/lib/modules/$v" ] || continue
+	case "$0" in */postrm.d/*) [ "$v" = "${1:-}" ] && continue ;; esac
+	if [ -z "$newest" ] || dpkg --compare-versions "$v" gt "$newest"; then
+		newest=$v
+	fi
+done
+if [ -z "$newest" ]; then
+	"$build" --remove-boot
+	exit 0
+fi
+current=$(cat "$dir/kernel-version" 2>/dev/null || :)
+[ "$current" = "$newest" ] && [ -r "$dir/linux" ] && [ -r "$dir/initrd" ] && exit 0
+"$build" --boot "$newest" >&2 || echo "sanctuary: could not build the Sanctuary Recovery entry for Linux $newest" >&2
+exit 0

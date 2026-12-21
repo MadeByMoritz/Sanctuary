@@ -12,14 +12,28 @@ Die Vorbereitung benötigt freien Platz für die entpackten Verzeichnisse und ei
 
 ## Systemabbild und Rettungsstick
 
-1. Verwende ein eigenes Sanctuary-1.2-ISO oder erstelle es in **Recovery → System und USB** oder mit `sanctuary-media "$HOME/Sanctuary-1.2.iso"`. Auf Debian amd64 braucht der Bau einen lesbaren Kernel mit passenden Modulen, GRUB für PC und EFI, BusyBox, kmod, binutils, cpio, gzip, xz-utils, mtools, xorriso und ggf. zstd. Das fertige ISO braucht diese Werkzeuge nicht.
+1. Verwende ein eigenes Sanctuary-1.3-ISO oder erstelle es in **Recovery → System und USB** oder mit `sanctuary-media "$HOME/Sanctuary-1.3.iso"`. Auf Debian amd64 braucht der Bau einen lesbaren Kernel mit passenden Modulen, GRUB für PC und EFI, BusyBox, kmod, binutils, cpio, gzip, xz-utils, mtools, xorriso und ggf. zstd. Das fertige ISO braucht diese Werkzeuge nicht.
 2. Hänge alle Partitionen eines entbehrlichen USB-Sticks aus. Wähle in **Recovery → System und USB → Recovery-USB** die ISO und **Laufwerke laden**. Wähle das Ziel, prüfe Modell und Größe und bestätige mit **USB-Stick überschreiben**. Die grafische Adminfreigabe erfordert einen Polkit-Agenten. Verwende nur ein vertrauenswürdiges ISO. Das Schreiben löscht die vorhandene Partitionierung. Ein USB-Laufwerk mit 512 Byte logischer Sektorgröße ist erforderlich. Dies ist keine sichere Datenlöschung.
 3. Fahre den Rechner vollständig herunter. Starte den Stick über das Bootmenü (x86-64, BIOS oder UEFI ohne Secure Boot, US-Tastenbelegung). Der Stick läuft lokal mit Root-Rechten. Halte ihn unter Verschluss.
 4. Wähle im Vollbildassistenten mit Pfeiltasten und Enter zwischen Sichern, Wiederherstellen und Prüfen. Q geht zurück. Nutze eine separate ext4-Partition als Sicherungsmedium. Das Systemlaufwerk selbst muss ausgehängt bleiben. Die Dateien werden automatisch im Stammverzeichnis der Sicherungspartition benannt. Für andere Pfade gibt es **Weitere Werkzeuge**.
 5. Ein Abbild benötigt die gesamte Laufwerksgröße plus 56 Byte und Platz für das Dateisystem. Auch freier Speicher, gelöschte Daten und Schlüssel können enthalten sein. Sanctuary fügt keine Verschlüsselung hinzu.
 6. **Zurückspielen überschreibt das gesamte Ziel.** Größe und logische Sektorgröße müssen exakt passen. Stromversorgung sichern, nicht unterbrechen und auf die Rückleseprüfung warten. Danach ausschalten und den Stick entfernen.
 
-Für ausgehängte Zusatzlaufwerke gibt es **Abbild sichern** und **Zurückspielen** direkt in der Desktop-Oberfläche. Das laufende Systemlaufwerk erfordert den USB-Start.
+Für ausgehängte Zusatzlaufwerke gibt es **Abbild sichern** und **Zurückspielen** direkt in der Desktop-Oberfläche. Das laufende Systemlaufwerk erfordert den USB-Start oder den Eintrag im Startmenü.
+
+## Sanctuary Recovery im Startmenü
+
+Ab 1.3 steht im GRUB-Startmenü der Eintrag **Sanctuary Recovery**. Er startet denselben Assistenten wie der Stick, direkt von der Platte: Kernel und Recovery-Umgebung liegen in `/boot/sanctuary` und werden komplett in den Arbeitsspeicher geladen. Das Systemlaufwerk bleibt dabei ausgehängt. Du kannst es also ohne Stick sichern oder ein Abbild zurückspielen. Für das Abbild brauchst du trotzdem ein zweites Laufwerk.
+
+- Das Paket legt den Eintrag bei der Installation an und hält ihn bei jedem Kernel-Update auf dem neuesten Kernel (`/etc/kernel/postinst.d/sanctuary`). Fehlt BusyBox oder ist `/boot` voll, fehlt nur der Eintrag. Die Kernel-Installation läuft trotzdem durch.
+- Der Eintrag startet mit der Systemsprache: Deutsch auf deutschen Systemen, sonst Englisch.
+- Von Hand bauen: `sudo sanctuary-media --boot` und danach `sudo update-grub`.
+- Abschalten: `GRUB_DISABLE_SANCTUARY=true` in `/etc/default/grub`, dann `sudo update-grub`. Beim nächsten Kernel-Update verschwindet auch `/boot/sanctuary`. Sofort geht es mit `sudo sanctuary-media --remove-boot`.
+- Platzbedarf in `/boot`: etwa die Größe eines Kernels plus 10 bis 20 MiB.
+- Zurückgespielt wird über den Startmenü-Eintrag das gesamte Laufwerk, auch `/boot`. Ein Abbild bringt also seinen eigenen Stand von Sanctuary Recovery mit.
+- Kann das System nicht mehr starten, weil GRUB oder `/boot` beschädigt sind, hilft nur der Stick. Erstelle ihn deshalb trotzdem.
+
+Den Eintrag zeigt der PinkStarOS-Bootmanager [Sputnik](https://github.com/MadeByMoritz/Sputnik-Bootmanager) mit einem Rettungsring als Icon (GRUB-Klassen `sanctuary` und `recovery`).
 
 Pro Abbild wird ein ganzes Laufwerk einschließlich Partitionstabelle und EFI-Partition kopiert. Firmware, UEFI-NVRAM, TPM und weitere Laufwerke sind separat zu behandeln. Es gibt keine automatische Bootreparatur. Die lokalen Punkte sind vom Abbild unabhängig. Die Dateirettung verwendet eigene Snapshots. Die Prüfsumme schützt vor unbemerkter Beschädigung, liefert aber keinen Herkunftsnachweis.
 

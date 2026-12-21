@@ -3,6 +3,8 @@ case "$1" in prereqs) exit 0;; esac
 base="$rootmnt/var/lib/sanctuary-points"
 [ -f "$base/pending/order" ] || exit 0
 . /scripts/functions
+# A restore must be seen: end the Sputnik boot splash, if there is one.
+if [ -x /bin/sputnik-splash ]; then /bin/sputnik-splash --quit >/dev/null 2>&1 || :; fi
 # Never revert password or mount changes made after scheduling. On retry the
 # two directory trees may already have traded places.
 if [ ! -e "$base/pending/started" ]; then

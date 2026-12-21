@@ -1,0 +1,59 @@
+#!/bin/sh
+# grub-mkconfig sets pkgdatadir and grub_probe; grub-mkconfig_lib reads the
+# prefix variables.
+# shellcheck disable=SC1091,SC2034,SC2154
+# Sanctuary Recovery in the start menu: the offline recovery console from
+# /boot/sanctuary (built by sanctuary-media --boot on kernel updates).
+# Turn it off with GRUB_DISABLE_SANCTUARY=true in /etc/default/grub.
+set -e
+
+prefix=/usr
+exec_prefix=/usr
+datarootdir=/usr/share
+. "$pkgdatadir/grub-mkconfig_lib"
+
+# grub-mkconfig exports only its own GRUB_* settings, so look for ours.
+disabled=${GRUB_DISABLE_SANCTUARY:-}
+if [ -z "$disabled" ]; then
+	for f in ${SANCTUARY_GRUB_DEFAULTS:-/etc/default/grub /etc/default/grub.d/*.cfg}; do
+		[ -r "$f" ] || continue
+		v=$(sed -n 's/^[[:space:]]*GRUB_DISABLE_SANCTUARY=["'\'']\{0,1\}\([a-z]*\).*/\1/p' "$f" | tail -n 1)
+		[ -n "$v" ] && disabled=$v
+	done
+fi
+[ "$disabled" = true ] && exit 0
+dir=${SANCTUARY_BOOT_DIR:-/boot/sanctuary}
+[ -r "$dir/linux" ] && [ -r "$dir/initrd" ] || exit 0
+
+# German entry text and wizard on German systems, English otherwise.
+lang=${SANCTUARY_LANG:-}
+if [ -z "$lang" ]; then
+	l=${LANG:-}
+	if [ -r /etc/default/locale ]; then
+		l=$(sed -n 's/^[[:space:]]*LANG=["'\'']\{0,1\}\([^"'\'']*\).*/\1/p' /etc/default/locale | tail -n 1)
+	fi
+	case "$l" in de | de_* | de.* | de@*) lang=de ;; *) lang=en ;; esac
+fi
+if [ "$lang" = de ]; then
+	title="Sanctuary Recovery"
+	args=""
+	note="Sanctuary Recovery wird gestartet ..."
+else
+	title="Sanctuary Recovery"
+	args=" sanctuary.en"
+	note="Starting Sanctuary Recovery ..."
+fi
+
+device=$(${grub_probe} --target=device "$dir/linux")
+path=$(make_system_path_relative_to_its_root "$dir")
+echo "Found Sanctuary Recovery: $dir" >&2
+cat <<ENTRY
+menuentry '$(echo "$title" | grub_quote)' --class sanctuary --class recovery --id sanctuary-recovery {
+ENTRY
+prepare_grub_to_access_device "$device" | sed 's/^/\t/'
+cat <<ENTRY
+	echo '$(echo "$note" | grub_quote)'
+	linux $path/linux quiet loglevel=3 console=tty0$args
+	initrd $path/initrd
+}
+ENTRY
