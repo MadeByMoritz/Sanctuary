@@ -42,7 +42,7 @@ Kopiere die lokal gebauten Dateien aus `dist` und SHA256SUMS in einen eigenen Or
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS &&
-sudo apt install "$PWD/sanctuary_1.4.0_amd64.deb" "$PWD/sanctuary-orbit_1.4.0_amd64.deb"
+sudo apt install "$PWD/sanctuary_1.4.1_amd64.deb" "$PWD/sanctuary-orbit_1.4.1_amd64.deb"
 ```
 
 Für ein reines Konsolensystem genügt das erste Paket. Starte die grafische Anwendung im Menü über **Recovery** oder mit `sanctuary-orbit`. Die Ordnerauswahl nutzt das Desktop-Portal. Pfade lassen sich auch direkt eintippen.
@@ -76,4 +76,4 @@ Das Hauptprojekt baut ohne Abhängigkeit von Orbit. Das separate [Frontend](orbi
 
 ## Lizenz
 
-[Moritz Open License 1.0](LICENSE)
+[Moritz Open License 1.0](LICENSE). Die Lizenzen der eingebundenen Bibliotheken stehen in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES), für die Oberfläche in [orbit/THIRD-PARTY-LICENSES](orbit/THIRD-PARTY-LICENSES), und in den Paketen unter `/usr/share/doc/`.

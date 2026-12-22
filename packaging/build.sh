@@ -15,6 +15,12 @@ build_deb(){
  install -Dm755 "$target/release/$name" "$root/usr/bin/$name"
  install -Dm644 docs/RECOVERY.md "$root/usr/share/doc/$name/RECOVERY.md"
  install -Dm644 LICENSE "$root/usr/share/doc/$name/copyright"
+ if [[ $name == sanctuary-orbit ]]; then
+  install -Dm644 orbit/THIRD-PARTY-LICENSES "$root/usr/share/doc/$name/THIRD-PARTY-LICENSES"
+ else
+  install -Dm644 THIRD-PARTY-LICENSES "$root/usr/share/doc/$name/THIRD-PARTY-LICENSES"
+ fi
+ gzip -9n "$root/usr/share/doc/$name/THIRD-PARTY-LICENSES"
  printf '%s (%s) stable; urgency=medium\n\n  * Release %s, see https://github.com/MadeByMoritz/Sanctuary/releases\n\n -- PinkStarOS <noreply@users.noreply.github.com>  %s\n' \
   "$name" "$version" "$version" "$(date -R -u -d "@${SOURCE_DATE_EPOCH:-$(date +%s)}")" |
   gzip -9n > "$root/usr/share/doc/$name/changelog.gz"
