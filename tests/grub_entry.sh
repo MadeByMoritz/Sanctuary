@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
 # The start menu entry (grub/15_sanctuary) and the kernel hook
 # (grub/kernel-hook) against fake GRUB helpers and a fake /boot.
 set -eu

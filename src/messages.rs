@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
 // Localize only known backend messages. Paths and system diagnostics are data.
 pub fn detail(s: &str, de: bool) -> &str {
     if !de {

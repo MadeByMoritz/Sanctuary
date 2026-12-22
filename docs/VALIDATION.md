@@ -20,7 +20,7 @@ Grundlage ist [Copilots PR 2](https://github.com/MadeByMoritz/Sanctuary/pull/2).
 
 ## Lokale Tests
 
-- Mit `python3 -B points/test_points.py` werden Archivierung, Wiederherstellung in einen Zwischenordner, Aufbewahrung, Schutz vor Kontenänderungen und beschädigte Archive geprüft. Ein zusätzlicher Test simuliert die Unterbrechung beim Verzeichnistausch.
+- Die Tests in `src/points.rs` (`cargo test`) prüfen Archivierung, Wiederherstellung in einen Zwischenordner, Aufbewahrung, Schutz vor Kontenänderungen und beschädigte Archive. Ein zusätzlicher Test simuliert die Unterbrechung beim Verzeichnistausch.
 - In einer isolierten QEMU-Umgebung mit synthetischem ext4-Dateisystem wurden der Austausch der drei Verzeichnisse, die Sperre eines eingebundenen Laufwerks und die vom Desktop aufgerufenen Laufwerksbefehle geprüft. Die Live-ISO startete über UEFI und BIOS. Der Assistent erstellte ein Systemabbild auf einem virtuellen Datenträger. Ein kompletter Rollback einer produktiven Debian-Installation und der grafische Polkit-Dialog auf echter Hardware wurden nicht getestet.
 
 - QEMU mit SeaBIOS und OVMF, jeweils vom emulierten USB-Laufwerk über die serielle Konsole gestartet. Eine ext4-Partition wurde eingebunden und ein 8-MiB-Laufwerk gesichert, geprüft und auf ein zweites Laufwerk zurückgespielt. Beide Vergleiche mit cmp waren identisch. Im UEFI-Lauf wurde das ISO auf ein zweites virtuelles USB-Laufwerk geschrieben und byteweise verglichen. Im BIOS-Lauf blockierte der Schreibschutz das eigene Startmedium.

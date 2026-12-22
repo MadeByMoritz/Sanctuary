@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Only used from initramfs. An interrupted exchange is resumed by inode pair.
 use std::{
     ffi::CString,

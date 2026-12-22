@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
 mod console;
 mod exchange;
 mod locale;
+mod points;
 mod system;
 use clap::{Parser, Subcommand};
 use sanctuary::{create_backup, create_plan, list_snapshots, restore_selection, verify_snapshot};
@@ -145,7 +147,25 @@ fn german_help(help: &str) -> String {
     result
 }
 
+/// Installed a second time as `/usr/lib/sanctuary/points`: the APT hook, the
+/// timer and the desktop frontend manage the restore points under that name.
+fn points_call() -> Option<Vec<String>> {
+    let mut args = std::env::args_os();
+    let program = PathBuf::from(args.next()?);
+    (program.file_name()? == "points")
+        .then(|| args.map(|a| a.to_string_lossy().into_owned()).collect())
+}
+
 fn main() -> ExitCode {
+    if let Some(args) = points_call() {
+        return match points::main(&args) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(e) if locale::german() && e.kind() == clap::error::ErrorKind::DisplayHelp => {

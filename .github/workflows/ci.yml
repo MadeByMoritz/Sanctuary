@@ -23,5 +23,3 @@ jobs:
         run: cargo +stable build --release --locked
       - name: Start menu entry and kernel hook
         run: sh tests/grub_entry.sh
-      - name: Restore points
-        run: python3 -B points/test_points.py

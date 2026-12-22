@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
 use serde::Deserialize;
 use std::{fs, path::Path, process::Command};
 use tempfile::tempdir;

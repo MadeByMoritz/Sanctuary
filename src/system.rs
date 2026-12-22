@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
 //! Offline, whole-device imaging. No shell is involved in device selection.
 use super::console::ask;
 use sha2::{Digest, Sha256};

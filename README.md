@@ -73,3 +73,7 @@ Entferne `--dry-run` nach Prüfung der Vorschau für die tatsächliche Wiederher
 ## Entwicklung
 
 Das Hauptprojekt baut ohne Abhängigkeit von Orbit. Das separate [Frontend](orbit/) bindet dieselbe Rust-Bibliothek und Orbit Kit ein. Beide Projekte haben eine eigene Cargo.lock. Die [ursprüngliche Spezifikation](docs/specification.md) enthält weitere geplante Funktionen. Den ausgelieferten Umfang und die lokalen Prüfungen beschreibt der [Testbericht](docs/VALIDATION.md).
+
+## Lizenz
+
+[Moritz Open License 1.0](LICENSE)

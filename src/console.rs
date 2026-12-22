@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-MOL-1.0
 use sanctuary::{
     catalog, contents, create_backup, create_plan, restore_selection, verify_snapshot,
 };

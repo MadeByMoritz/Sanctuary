@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
@@ -10,12 +11,17 @@ mkdir -p "$out"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 build_deb(){
- local name="$1" depends="$2" description="$3" root="$stage/$1"
+ local name="$1" depends="$2" description="$3" long="$4" root="$stage/$1"
  install -Dm755 "$target/release/$name" "$root/usr/bin/$name"
  install -Dm644 docs/RECOVERY.md "$root/usr/share/doc/$name/RECOVERY.md"
+ install -Dm644 LICENSE "$root/usr/share/doc/$name/copyright"
+ printf '%s (%s) stable; urgency=medium\n\n  * Release %s, see https://github.com/MadeByMoritz/Sanctuary/releases\n\n -- PinkStarOS <noreply@users.noreply.github.com>  %s\n' \
+  "$name" "$version" "$version" "$(date -R -u -d "@${SOURCE_DATE_EPOCH:-$(date +%s)}")" |
+  gzip -9n > "$root/usr/share/doc/$name/changelog.gz"
  local recommends=""
  if [[ $name == sanctuary ]]; then
- install -Dm755 points/points.py "$root/usr/lib/sanctuary/points"
+ mkdir -p "$root/usr/lib/sanctuary"
+ ln -s ../../bin/sanctuary "$root/usr/lib/sanctuary/points"
  install -Dm755 points/hook "$root/usr/share/initramfs-tools/hooks/sanctuary"
  install -Dm755 points/boot "$root/usr/share/initramfs-tools/scripts/local-bottom/sanctuary"
  install -Dm644 points/85sanctuary "$root/etc/apt/apt.conf.d/85sanctuary"
@@ -47,15 +53,19 @@ Maintainer: PinkStarOS <noreply@users.noreply.github.com>
 Depends: $depends
 ${recommends:+$recommends
 }Description: $description
+$long
 CONTROL
  dpkg-deb --root-owner-group --build "$root" "$out/${name}_${version}_${arch}.deb"
 }
 cargo build --offline --locked --release --target-dir "$target"
-build_deb sanctuary 'libc6 (>= 2.41), libgcc-s1, python3 (>= 3.11), diffutils, tar, zstd, initramfs-tools, systemd' 'File snapshots, disk images and bootable recovery media'
+build_deb sanctuary 'libc6 (>= 2.41), libgcc-s1, diffutils, zstd, initramfs-tools, systemd' 'File snapshots, disk images and bootable recovery media' ' Sanctuary saves files as snapshots with checksums, keeps restore points
+ of the system that are exchanged at the next start, writes and restores
+ images of whole drives and builds a bootable recovery medium.'
 if [[ ${1:-all} == core ]];then exit 0;fi
 cargo build --manifest-path orbit/Cargo.toml --offline --locked --release --target-dir "${ORBIT_TARGET_DIR:-$target}"
 target="${ORBIT_TARGET_DIR:-$target}"
-build_deb sanctuary-orbit "sanctuary (= $version), libc6 (>= 2.41), libgcc-s1, libxkbcommon0, pkexec" 'Orbit Kit graphical frontend for Sanctuary'
+build_deb sanctuary-orbit "sanctuary (= $version), libc6 (>= 2.41), libgcc-s1, libxkbcommon0, pkexec" 'Orbit Kit graphical frontend for Sanctuary' ' The window of Sanctuary for the Orbit desktop: restore points, drive
+ images and the recovery medium, with the same checks as the command.'
 # Build the console separately so that no graphical dependency enters the rescue kit.
 triple=x86_64-unknown-linux-gnu
 args=()
