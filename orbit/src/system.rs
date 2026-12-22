@@ -2,6 +2,16 @@
 use super::*;
 use std::process::Command;
 
+/// The name suggested for a recovery medium built here: major and minor
+/// version, as the media of earlier versions were called.
+pub(crate) const ISO_NAME: &str = concat!(
+    "Sanctuary-",
+    env!("CARGO_PKG_VERSION_MAJOR"),
+    ".",
+    env!("CARGO_PKG_VERSION_MINOR"),
+    ".iso"
+);
+
 #[derive(Clone, Copy, PartialEq, Default)]
 pub(super) enum Page {
     #[default]
@@ -262,13 +272,7 @@ impl Ui {
                 Page::Usb => {
                     self.field(app, body, 4, tr("Ordner für die ISO"), "/home/…");
                     self.button(app, body, tr("ISO erstellen"), Cmd::Build);
-                    self.field(
-                        app,
-                        body,
-                        6,
-                        tr("Startfähige Sanctuary-ISO"),
-                        "Sanctuary-1.3.iso",
-                    );
+                    self.field(app, body, 6, tr("Startfähige Sanctuary-ISO"), ISO_NAME);
                     app.add_child(body,Label::paragraph(tr("BIOS und UEFI ohne Secure Boot. Alle Daten auf dem USB-Ziel gehen verloren.")));
                 }
                 Page::Backup => {
