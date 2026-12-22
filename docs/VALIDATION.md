@@ -1,6 +1,8 @@
-# Sanctuary 1.4.0 · Stand der Prüfung
+# Sanctuary 1.4.1 · Stand der Prüfung
 
-Neu in 1.4.0: Die Wiederherstellungspunkte sind Teil des Rust-Programms (vorher ein Python-Skript), das Paket braucht kein `python3` mehr.
+1.4.1 unterscheidet sich von 1.4.0 nur durch die beigelegten Lizenztexte der Bibliotheken (`THIRD-PARTY-LICENSES`). Die Programme sind dieselben; die Prüfungen unten liefen mit 1.4.0, das ISO 1.4.1 wurde neu gebaut und unter QEMU mit BIOS bis zum Assistenten gestartet.
+
+Neu seit 1.4.0: Die Wiederherstellungspunkte sind Teil des Rust-Programms (vorher ein Python-Skript), das Paket braucht kein `python3` mehr.
 
 - `cargo test` prüft in `src/points.rs` dieselben Fälle wie zuvor die Python-Tests: Archivierung, Wiederherstellung in einen Zwischenordner, Aufbewahrung, Schutz vor Kontenänderungen, beschädigte Archive, verschachtelte Einhängepunkte und die Form der Punktnamen. Dazu Rustfmt, Clippy und `sh tests/grub_entry.sh`.
 - In einem echten Debian 13 (offizielles Cloud-Image, Kernel 6.12) unter QEMU wurde `sanctuary_1.4.0_amd64.deb` installiert und der ganze Weg durchlaufen: Einschalten mit erstem Punkt, Punkt durch den APT-Hook (einer pro Tag), täglicher Punkt über `sanctuary-points.service`, Ablehnen falscher Punktnamen, Vormerken einer Wiederherstellung, Sperre für APT bei vorgemerkter Wiederherstellung, Abbrechen und erneutes Vormerken. Nach dem Neustart waren die danach angelegten Dateien in `/etc` und `/usr` und die danach installierten Pakete verschwunden, das System meldete `running`, `points list` nannte den wiederhergestellten Punkt.
