@@ -284,9 +284,25 @@ impl Points {
         )
     }
 
+    /// Removes what a run that was killed or lost power left in the store:
+    /// its unfinished archive would stay there for good. Nobody else is
+    /// working here, the caller holds the lock of the store.
+    fn clear_stages(&self) -> Res<()> {
+        for entry in io(fs::read_dir(&self.store), &self.store)? {
+            let entry = io(entry, &self.store)?;
+            let unfinished = entry.file_name().to_string_lossy().starts_with(".tmp")
+                && io(entry.file_type(), &entry.path())?.is_dir();
+            if unfinished {
+                io(fs::remove_dir_all(entry.path()), &entry.path())?;
+            }
+        }
+        Ok(())
+    }
+
     fn create(&self, kind: &str) -> Res<()> {
         self.layout()?;
         check(!self.pending().exists(), "Pending restore")?;
+        self.clear_stages()?;
         let (day, time) = stamp()?;
         let existing = self.items()?;
         let name_of = |p: &PathBuf| {
@@ -432,8 +448,10 @@ impl Points {
             last.as_deref().unwrap_or("-"),
         );
         for point in self.items()? {
+            // A point without its archive is damaged and says so when it is
+            // asked for; it must not keep all the others from being listed.
             let archive = point.join("system.tar.zst");
-            let size = io(fs::metadata(&archive), &archive)?.len();
+            let size = fs::metadata(&archive).map_or(0, |m| m.len());
             let name = point.file_name().unwrap_or_default().to_string_lossy();
             out += &format!("{name} {size}\n");
         }
@@ -656,6 +674,31 @@ mod tests {
         let error = points.prepare(&point).expect_err("damaged archive");
         assert!(error.contains("Damaged"), "{error}");
         assert!(!points.pending().exists());
+    }
+
+    #[test]
+    fn a_point_without_its_archive_does_not_hide_the_others() {
+        let (_temp, points) = fixture();
+        points.create("daily").expect("point");
+        let good = name(&points);
+        let empty = "20990101-000000-manual";
+        fs::create_dir(points.store.join(empty)).expect("empty point");
+        let listed = points.list().expect("list");
+        assert!(listed.contains(&format!("{empty} 0\n")), "{listed}");
+        assert!(listed.contains(&format!("{good} ")), "{listed}");
+        assert!(points.prepare(empty).is_err());
+        assert!(!points.pending().exists());
+    }
+
+    #[test]
+    fn what_a_killed_run_left_is_cleared() {
+        let (_temp, points) = fixture();
+        let stage = points.store.join(".tmpAbCdEf");
+        fs::create_dir(&stage).expect("stage");
+        fs::write(stage.join("system.tar.zst"), b"half").expect("half an archive");
+        points.create("daily").expect("point");
+        assert!(!stage.exists());
+        assert_eq!(points.items().expect("points").len(), 1);
     }
 
     #[test]
