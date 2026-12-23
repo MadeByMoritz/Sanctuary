@@ -1,6 +1,6 @@
 [package]
 name = "sanctuary"
-version = "1.4.1"
+version = "1.4.2"
 edition = "2024"
 rust-version = "1.85"
 description = "Local-first backup and recovery tools"
