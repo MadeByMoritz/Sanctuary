@@ -440,8 +440,8 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     orbit_i18n::add_catalog(include_str!("../i18n/en.toml"));
     orbit_settings::language::apply(&store);
     let mut ui = Ui::default();
-    let follow_language = !std::env::args().any(|a| a == "--lang");
-    let mut args = std::env::args().skip(1);
+    let follow_language = !arguments().any(|a| a == "--lang");
+    let mut args = arguments().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str(){
  "--lang"=>orbit_i18n::set_language(match args.next().as_deref(){Some("de")=>Language::German,Some("en")=>Language::English,_=>return Err("--lang de|en".into())}),
@@ -600,4 +600,11 @@ fn translations() {
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
         include_str!("../i18n/en.toml"),
     );
+}
+
+/// The command line like `std::env::args`. That one ends the program with a
+/// panic when an argument is not UTF-8; here such an argument arrives in a
+/// readable form and is answered like any other unknown argument.
+fn arguments() -> impl ExactSizeIterator<Item = String> {
+    std::env::args_os().map(|argument| argument.to_string_lossy().into_owned())
 }
