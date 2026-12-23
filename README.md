@@ -42,7 +42,7 @@ Kopiere die lokal gebauten Dateien aus `dist` und SHA256SUMS in einen eigenen Or
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS &&
-sudo apt install "$PWD/sanctuary_1.4.2_amd64.deb" "$PWD/sanctuary-orbit_1.4.2_amd64.deb"
+sudo apt install "$PWD/sanctuary_1.4.3_amd64.deb" "$PWD/sanctuary-orbit_1.4.3_amd64.deb"
 ```
 
 Für ein reines Konsolensystem genügt das erste Paket. Starte die grafische Anwendung im Menü über **Recovery** oder mit `sanctuary-orbit`. Die Ordnerauswahl nutzt das Desktop-Portal. Pfade lassen sich auch direkt eintippen.

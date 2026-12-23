@@ -1,6 +1,8 @@
-# Sanctuary 1.4.2 · Stand der Prüfung
+# Sanctuary 1.4.3 · Stand der Prüfung
 
-1.4.2 behebt zwei Fehler der Wiederherstellungspunkte: Ein Punkt, dessen Archiv fehlt, legte Liste und Anlegen aller Punkte lahm; er wird jetzt mit Größe 0 geführt und als beschädigt abgelehnt. Ein abgebrochener Lauf (Stromausfall, `kill`) ließ sein unfertiges Archiv für immer im Speicher liegen; das nächste Anlegen räumt es weg. Beides ist mit neuen Tests belegt (`cargo test`, 24 Tests). Die übrigen Prüfungen unten liefen mit 1.4.0; das ISO 1.4.2 wurde neu gebaut und unter QEMU mit BIOS gestartet.
+1.4.3 baut die Oberfläche mit den Bausteinen von Orbit 1.3.0: Text in Schriften, die die Moritz Fonts nicht abdecken, kommt aus Moritz Groove. Das Kommandozeilenprogramm ist das von 1.4.2.
+
+1.4.2 behebt zwei Fehler der Wiederherstellungspunkte: Ein Punkt, dessen Archiv fehlt, legte Liste und Anlegen aller Punkte lahm; er wird jetzt mit Größe 0 geführt und als beschädigt abgelehnt. Ein abgebrochener Lauf (Stromausfall, `kill`) ließ sein unfertiges Archiv für immer im Speicher liegen; das nächste Anlegen räumt es weg. Beides ist mit neuen Tests belegt (`cargo test`, 24 Tests). Die übrigen Prüfungen unten liefen mit 1.4.0; das ISO 1.4.3 wurde neu gebaut und unter QEMU mit BIOS gestartet.
 
 Neu seit 1.4.0: Die Wiederherstellungspunkte sind Teil des Rust-Programms (vorher ein Python-Skript), das Paket braucht kein `python3` mehr.
 
