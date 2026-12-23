@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
 # Build from a local kernel and named drivers only. Never copy the host initrd.
 set -euo pipefail
 umask 077

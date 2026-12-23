@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
 case "$1" in prereqs) exit 0;; esac
 base="$rootmnt/var/lib/sanctuary-points"
 [ -f "$base/pending/order" ] || exit 0

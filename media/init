@@ -1,4 +1,5 @@
 #!/bin/busybox sh
+# SPDX-License-Identifier: LicenseRef-MOL-1.0
 export PATH=/bin
 /bin/busybox --install -s /bin
 mount -t proc proc /proc
